@@ -8,7 +8,7 @@
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://tile.openstreetmap.org data:; font-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" },
+        { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://tile.openstreetmap.org data:; font-src 'self'; connect-src 'self' https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://maps.mail.ru; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "X-Frame-Options", "value": "DENY" },
@@ -21,6 +21,6 @@
     }
   ],
   "rewrites": [
-    { "source": "/(welcome|preferences|checks|compare|custom-route|details|journey|feedback|reports|safety|community|community/report|assist|settings|insights|search/from|search/to)", "destination": "/index.html" }
+    { "source": "/(welcome|preferences|checks|compare|custom-route|details|book|pass|journey|feedback|reports|safety|community|community/report|assist|settings|insights|search/from|search/to)", "destination": "/index.html" }
   ]
 }
