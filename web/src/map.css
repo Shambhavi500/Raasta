@@ -24,3 +24,16 @@
 .raasta-map-layers input { accent-color: #d4f639; }
 .raasta-map-layers p { margin: 0 0 4px; color: #a3a6ad; font-size: .8rem; }
 .raasta-map .raasta-map-caption { max-width: 110px; padding: 2px 5px; white-space: normal; text-align: center; font-size: .73rem; }
+.si-pin, .si-cluster {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid #151618;
+  box-shadow: 0 1px 4px #000a;
+  font: 700 11px/1 Roboto Variable, Roboto, system-ui, sans-serif;
+  color: #151618;
+}
+.si-pin { width: 22px; height: 22px; }
+.si-cluster { width: 28px; height: 28px; font-size: 10px; }
+.si-pin-police, .si-cluster-police { background: #38bdf8; }
+.si-pin-med, .si-cluster-med { background: #10b981; }
