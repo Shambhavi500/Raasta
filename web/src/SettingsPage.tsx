@@ -1,5 +1,7 @@
 import { Building2, Globe, RefreshCw, RotateCcw, ShieldCheck, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { ProfileSettingsSection } from './auth/ProfileSettingsSection'
+import type { UserAccount } from './auth/authTypes'
 import { useI18n } from './i18n'
 import { languageNames, type Language } from './i18n/translations'
 import type { ProviderStatus } from './safety-platform/storageProvider'
@@ -12,6 +14,10 @@ export function SettingsPage({
   onClearPrivate,
   onResetDemo,
   onOpenInsights,
+  account,
+  onAccountUpdated,
+  onAccountDeleted,
+  onSignOut,
 }: {
   langCounts: { concerns: number; privateNotes: number; shares: number }
   providerStatus: ProviderStatus
@@ -19,6 +25,10 @@ export function SettingsPage({
   onClearPrivate: () => void
   onResetDemo: () => void
   onOpenInsights: () => void
+  account: UserAccount | null
+  onAccountUpdated: (updated: UserAccount) => void
+  onAccountDeleted: () => void
+  onSignOut: () => void
 }) {
   const { lang, setLang, t } = useI18n()
   const [syncMsg, setSyncMsg] = useState('')
@@ -33,6 +43,15 @@ export function SettingsPage({
     <main className="stage has-bottom-nav" id="main-content">
       <Header title={t('settings.title')} />
       <div className="stage-content stage-stack">
+        {account && (
+          <ProfileSettingsSection
+            account={account}
+            onAccountUpdated={onAccountUpdated}
+            onAccountDeleted={onAccountDeleted}
+            onLockSession={onSignOut}
+          />
+        )}
+
         <section className="street-card stage-stack compact">
           <h2><Globe size={18} aria-hidden /> {t('settings.language')}</h2>
           <div className="choice-buttons" role="group" aria-label={t('settings.language')}>

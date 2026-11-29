@@ -1,6 +1,6 @@
 import {
   Accessibility, Armchair, Check, ChevronDown, CircleHelp, Clock3, Compass, Flag, Footprints, IndianRupee,
-  Info, LogOut, MapPin, RotateCcw, Search, Shield, Timer, UserRound, X,
+  LogOut, MapPin, RotateCcw, Search, Shield, Timer, UserRound, X,
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { corridor, formatClock, parseClock, puneMinute, type Preferences } from './engine'
@@ -31,37 +31,6 @@ export function TripLabel({ input, departure }: { input: TripInput; departure?: 
   return <p className="muted trip-label">{origin?.name} → {destination?.name} · {time === undefined ? 'Now' : formatClock(time)}</p>
 }
 
-export function Welcome({ signIn }: { signIn: () => void }) {
-  const { t } = useI18n()
-  const [code, setCode] = useState('')
-  const [error, setError] = useState('')
-
-  return <main className="welcome" id="main-content">
-    <div className="welcome-brand">
-      <img src={logo} width="56" height="56" alt="" />
-      <h1>Raasta</h1>
-    </div>
-    <p className="welcome-tagline muted">{t('welcome.tagline')}</p>
-    <div className="demo-banner">
-      <Info size={22} aria-hidden />
-      <p>{t('welcome.demoBanner')}</p>
-    </div>
-    <form className="stage-stack" onSubmit={event => {
-      event.preventDefault()
-      if (code === '123456') signIn()
-      else setError(code.length !== 6 ? 'Enter the 6-digit demo code.' : 'That code is incorrect. Try 123456.')
-    }}>
-      <label className="form-field">
-        <span>{t('welcome.codeLabel')}</span>
-        <input value={code} onChange={event => { setCode(event.target.value.replace(/\D/g, '').slice(0, 6)); setError('') }}
-          autoComplete="off" inputMode="numeric" maxLength={6} aria-invalid={Boolean(error)} aria-describedby={error ? 'demo-error' : undefined} />
-      </label>
-      {error && <p className="error" id="demo-error" role="alert">{error}</p>}
-      <Button type="submit">{t('welcome.submit')}</Button>
-    </form>
-  </main>
-}
-
 export function Sources() {
   return <details className="sources">
     <summary>Where these numbers come from</summary>
@@ -87,9 +56,11 @@ function PlaceRow({ name, subtitle, action, selected = false }: {
 
 export function Planner({
   input, change, navigate, signOut, reset, openDemos, resume, simulateOfflineTiles = false,
+  accountName, isDemoAccount,
 }: {
   input: TripInput; change: (input: TripInput) => void; navigate: Navigate; signOut: () => void
   reset: () => void; openDemos: () => void; resume?: () => void; simulateOfflineTiles?: boolean
+  accountName?: string; isDemoAccount?: boolean
 }) {
   const { t } = useI18n()
   const [modal, setModal] = useState<'account' | 'time' | 'reset'>()
@@ -120,7 +91,14 @@ export function Planner({
       }
       action={<Button onClick={() => navigate('/preferences')} disabled={!destination}>{destination ? t('planner.continue') : t('planner.selectDestination')}</Button>}>
       <div className="inline-between planner-head">
-        <h1>{t('planner.title')}</h1>
+        <div>
+          <h1>{t('planner.title')}</h1>
+          {accountName && (
+            <p className="muted" style={{ fontSize: '.84rem', marginTop: 2 }}>
+              Signed in as <strong>{accountName}</strong>{isDemoAccount ? ' (Demo)' : ''}
+            </p>
+          )}
+        </div>
         <button type="button" className="explore-demos-pill" onClick={openDemos}>
           <Compass size={16} aria-hidden /> {t('planner.exploreDemos')}
         </button>
@@ -157,7 +135,12 @@ export function Planner({
       </form>
     </Dialog>}
     {modal === 'account' && <Dialog title="Account" close={() => setModal(undefined)}>
-      <p className="muted">Signed in with local demo access.</p>
+      <p className="muted">
+        {accountName
+          ? `Signed in as ${accountName}${isDemoAccount ? ' (Judge Demo Mode)' : ' (Device-local PIN profile)'}.`
+          : 'Signed in with local access.'}
+      </p>
+      <Button variant="outline" onClick={() => { setModal(undefined); navigate('/settings') }}><UserRound size={18} aria-hidden /> Profile & SOS settings</Button>
       <Button variant="outline" onClick={() => navigate('/reports')}><Flag size={18} aria-hidden /> Your reports</Button>
       <Button variant="outline" onClick={() => setModal('reset')}><RotateCcw size={18} aria-hidden /> Reset demo</Button>
       <Button variant="outline" onClick={signOut}><LogOut size={18} aria-hidden /> Sign out</Button>
