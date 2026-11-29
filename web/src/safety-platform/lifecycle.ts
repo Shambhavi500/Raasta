@@ -63,6 +63,11 @@ export function submitConcernReport(
     placeName?: string
     busRoute?: string
     description: string
+    observedAt?: string
+    isAnonymous?: boolean
+    approxLat?: number
+    approxLon?: number
+    hasPhotoAttachment?: boolean
     isSeedDemo?: boolean
     syncState?: PublicConcernReport['syncState']
   },
@@ -87,6 +92,12 @@ export function submitConcernReport(
     expiresAt: now + meta.expiryDays * DAY_MS,
     corroborations: 1,
     duplicateOfId: duplicate?.id,
+    observedAt: draft.observedAt ?? new Date(now).toISOString(),
+    isAnonymous: draft.isAnonymous !== false,
+    approxLat: meta.sensitive ? undefined : draft.approxLat,
+    approxLon: meta.sensitive ? undefined : draft.approxLon,
+    hasPhotoAttachment: meta.sensitive ? false : Boolean(draft.hasPhotoAttachment),
+    verificationTier: 'UNVERIFIED_COMMUNITY',
     isSeedDemo: draft.isSeedDemo,
     syncState: draft.syncState ?? 'local',
     history: [

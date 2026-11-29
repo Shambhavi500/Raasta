@@ -48,6 +48,12 @@ export interface PublicConcernReport {
   firstActionAt?: number
   resolvedAt?: number
   isSeedDemo?: boolean
+  observedAt?: string
+  isAnonymous?: boolean
+  approxLat?: number
+  approxLon?: number
+  hasPhotoAttachment?: boolean
+  verificationTier?: 'UNVERIFIED_COMMUNITY' | 'MODERATED_COMMUNITY' | 'OFFICIAL_DOCUMENTED'
   syncState: 'local' | 'pending_sync' | 'synced'
   history: StatusHistoryEntry[]
 }
