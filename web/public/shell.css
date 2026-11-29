@@ -1,0 +1,7 @@
+body { margin: 0; background: #151618; color: #f4f4f0; }
+.shell-message { padding: 1.5rem 1rem; font: 1rem/1.5 system-ui, sans-serif; }
+.shell-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; color: #d4f639; font-size: 1.5rem; font-weight: 800; }
+.shell-brand img { object-fit: contain; flex-shrink: 0; }
+.shell-message a { color: #d4f639; }
+.shell-retry { visibility: hidden; animation: shell-retry 0s 6s forwards; }
+@keyframes shell-retry { to { visibility: visible; } }
