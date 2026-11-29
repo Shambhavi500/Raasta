@@ -1,0 +1,42 @@
+# OS and editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+.vscode/
+*.log
+*.tmp
+
+# Node / Web build & test outputs
+node_modules/
+dist/
+.vercel/
+test-results/
+playwright-report/
+playwright/.cache/
+
+# Android / Gradle build output (app/.gitignore covers Android Studio files)
+.gradle/
+.kotlin/
+build/
+captures/
+local.properties
+*.apk
+*.aab
+
+# Signing keys, secrets, and local env files
+*.jks
+*.keystore
+.env
+.env.*
+!.env.example
+secrets.properties
+
+# Python and tool API caches
+__pycache__/
+*.pyc
+.venv/
+tools/**/.cache/
+
+# Private hackathon communications containing personal email addresses
+PPT and Rules and Regulation/Mandatory PPT Template  Pune Hacks 2026.pdf
