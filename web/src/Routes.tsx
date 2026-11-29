@@ -202,12 +202,12 @@ export function RouteChecks({
 }
 
 export function CompareRoutes({
-  input, snapshot, selected, mappedChoice, choose, variant, evidence, back, edit, details, demoBar, simulateOfflineTiles = false,
+  input, snapshot, selected, mappedChoice, choose, variant, evidence, back, edit, details, openSafety, demoBar, simulateOfflineTiles = false,
 }: {
   input: TripInput; snapshot: PlanSnapshot; selected: number; choose: (index: number) => void
   mappedChoice?: RouteChoice
   variant: RouteVariant; evidence: Evidence[]; back: () => void; edit: () => void; details: () => void
-  demoBar?: ReactNode; simulateOfflineTiles?: boolean
+  openSafety?: () => void; demoBar?: ReactNode; simulateOfflineTiles?: boolean
 }) {
   const activeChoice = mappedChoice ?? snapshot.options[selected] ?? snapshot.options[0]
   const route = deriveRoute(activeChoice, variant)
@@ -236,6 +236,7 @@ export function CompareRoutes({
         variant={variant} recommended={index === 0} selected={index === selected} onSelect={() => choose(index)} />
     </div>)}
     {snapshot.result.unavailable.length > 0 && <p className="warning">{snapshot.result.unavailable.length} metro combination{snapshot.result.unavailable.length === 1 ? '' : 's'} unavailable at this time. Aqua Line runs approximately {snapshot.result.unavailable[0].metroOpensAt}–{snapshot.result.unavailable[0].metroClosesBy}.</p>}
+    {openSafety && <Button variant="outline" onClick={openSafety}>Explore corridor in Safety Intelligence Map</Button>}
     <Sources />
   </MapLayout>
 }
