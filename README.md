@@ -6,7 +6,7 @@
   <img src="https://img.shields.io/badge/corridor-Kharadi_to_Aqua_Line-151618?style=flat-square" alt="Kharadi to Aqua Line corridor, Pune">
   <img src="https://img.shields.io/badge/data-OSM_%C2%B7_GTFS_%C2%B7_Fare_Snapshots-1F2124?style=flat-square" alt="OSM, GTFS, and fare snapshots">
   <img src="https://img.shields.io/badge/geometry-67%2F67_segments_validated-10B981?style=flat-square" alt="67 of 67 geometry segments validated">
-  <img src="https://img.shields.io/badge/tests-50_unit_%2B_37_E2E_passing-065f2c?style=flat-square" alt="50 unit and 37 end-to-end tests passing">
+  <img src="https://img.shields.io/badge/tests-75_unit_%2B_29_E2E_passing-065f2c?style=flat-square" alt="75 unit and 29 end-to-end tests passing">
   <img src="https://img.shields.io/badge/React_%C2%B7_TypeScript-Vite_%2B_Leaflet-2A2C30?style=flat-square&logo=react&logoColor=D4F639" alt="React, TypeScript, Vite, and Leaflet">
   <img src="https://img.shields.io/badge/Android-Kotlin_%C2%B7_Compose-2A2C30?style=flat-square&logo=kotlin&logoColor=D4F639" alt="Android Kotlin and Jetpack Compose">
   <img src="https://img.shields.io/badge/offline-Service_Worker_%2B_RSG2-38BDF8?style=flat-square" alt="Offline Service Worker and RSG2 street graph">
@@ -56,6 +56,7 @@ Raasta is a cross-platform multimodal journey planner and civic accountability p
 2. **Simulate and recover mid-journey:** Runs an honest trip simulation that asks the commuter to confirm bus boarding (because no live vehicle feed exists) and replans remaining legs immediately when a bus fails to arrive or a Metro connection is missed.
 3. **Report, protect, and resolve:** Lets commuters log coarse-area infrastructure or safety concerns, share selective trip summaries with expiring tokens, keep personal incident notes strictly on-device, and track municipal or facility resolution in Raasta Insights.
 4. **Explore Urban Safety Intelligence (`/safety`):** Inspects an 8-layer Leaflet safety map over `501` OSM corridor sectors and `731` mapped emergency/support POIs, checks area-level day vs. night context with explainable 6-factor scoring and confidence scores, compares **Fastest**, **Lower Observed Concern**, and **Balanced** routes, and surfaces NCRB/data.gov.in granularity limits honestly without fabricating street-level crime or streetlight counts.
+5. **PIN Onboarding, Enhanced & Silent SOS, and Custom Route Drawing (V4):** Supports full user onboarding with salted 6-digit PIN login (`PBKDF2` / `SHA-256`, 5-attempt throttling), trusted family contacts & Settings profile management alongside an explicit Judge Demo Mode; an enhanced SOS & no-speech **Silent SOS — I cannot speak** workflow using consent-based Browser Geolocation and verified helplines (`112`, `1091`, `108`); and a 6th **Draw My Own Route** interactive Leaflet waypoint editor assessed with `shared/safetyCore.mjs`.
 
 <p align="center">
   <img src="docs/brand/workflow.png" alt="Raasta V3 connected three-stage workflow: Stage 1 Plan and Compare using deterministic corridor ranking and Web Worker street routing, Stage 2 Simulate and Recover with boarding confirmation and stop or transfer replanning, and Stage 3 Community and Insights with coarse reporting, private note isolation, and bounded planner feedback." width="100%">
@@ -388,22 +389,36 @@ npm run build
 npm run preview
 ```
 
+### V4 Judge Feedback Enhancements (Onboarding, Enhanced & Silent SOS, Custom Route Drawing)
+
+Every V4 screen below was captured directly from the running production Vite build during automated Playwright verification (`390 x 844` mobile viewport):
+
+<table>
+<tr>
+<td width="33%"><img src="docs/v4/screenshots/v4-register-mobile.png" alt="V4 user registration with mobile validation, trusted family contact, consent, and 6-digit PIN" width="100%"><br><b>Onboarding registration.</b> Collects full name, personal mobile with country code, trusted family contact(s), SOS consent, and 6-digit PIN.</td>
+<td width="33%"><img src="docs/v4/screenshots/v4-pin-login-mobile.png" alt="V4 returning user PIN login screen with Raasta logo, personalized welcome, and show/hide PIN" width="100%"><br><b>Returning PIN login.</b> Personalized welcome, salted PIN hash verification with 5-attempt throttling, show/hide PIN, device-local recovery, and Judge Demo Mode.</td>
+<td width="33%"><img src="docs/v4/screenshots/v4-silent-sos-mobile.png" alt="V4 Silent SOS active session with real GPS Google Maps link, accuracy, timestamp, simulation mode, and helpline cards" width="100%"><br><b>Enhanced & Silent SOS.</b> No-speech distress alert with real GPS coordinates/accuracy/timestamp (or honest denial fallback), SMS/WhatsApp/Web Share, `112`/`1091`/`108`, trusted contact, and nearest OSM facilities.</td>
+</tr>
+<tr>
+<td width="33%"><img src="docs/v4/screenshots/v4-custom-route-draw-mobile.png" alt="V4 interactive Leaflet map in custom route drawing mode with waypoint markers and undo/clear controls" width="100%"><br><b>Draw My Own Route.</b> Interactive Leaflet waypoint drawing with Undo, Remove last, Clear, Finish, Edit, Save, and Cancel controls.</td>
+<td width="33%"><img src="docs/v4/screenshots/v4-custom-route-assessed-mobile.png" alt="V4 custom route Safety Intelligence assessment showing distance, observed concern, confidence, nearby police/hospitals, and honest warnings" width="100%"><br><b>Safety Intelligence assessment.</b> Snaps segments to the RSG2 street graph where connected (or labels unverified paths honestly) and runs `shared/safetyCore.mjs`.</td>
+<td width="33%"><img src="docs/v4/screenshots/v4-compare-with-custom-mobile.png" alt="V4 route comparison screen showing custom user-defined route alongside recommended transit routes" width="100%"><br><b>Side-by-side comparison.</b> Displays the Custom Route card (`User-defined`, no fabricated fares) alongside the deterministic corridor options.</td>
+</tr>
+</table>
+
 ### Testing and verification
 
-All checks below ran on the current workspace after repository organization (`web/` + `tools/`):
+All checks below ran on the current workspace after V4 integration:
 
 | Check | Command | Verified Result |
 |---|---|---|
-| **Geometry validator** | `python -I tools/geometry/validate_geometry.py` | **67 / 67** segments valid (`0` errors, `0` warnings) |
 | **ESLint** | `cd web && npm run lint` | **Passed** (`0` errors, `0` warnings) |
 | **TypeScript** | `cd web && npm run typecheck` | **Passed** (`tsc --noEmit` clean) |
-| **Unit & Parity tests** | `cd web && npm test` | **54 / 54 passed** (`parity.test.ts`: 42, `geometry.test.ts`: 4, `lifecycle.test.ts`: 4, `engine.test.ts`: 4) |
+| **Unit & Parity tests** | `cd web && npm test` | **75 / 75 passed** (`parity.test.ts`: 42, `sosService.test.ts`: 8, `authStore.test.ts`: 7, `customRoute.test.ts`: 6, `geometry.test.ts`: 4, `lifecycle.test.ts`: 4, `engine.test.ts`: 4) |
 | **Production build** | `cd web && npm run build` | **Passed** (`dist/` + `dist/sw.js`) |
-| **Playwright E2E** | `cd web && npm run test:e2e` | **26 / 26 passed** in Chromium (including `/safety` E2E & WCAG AA; Firefox/WebKit skipped locally) |
-| **Safety API & Python pipeline** | `node server/server.test.mjs` · `py -I tools/safety_intelligence/test_pipeline.py` | **2 / 2** API tests & **3 / 3** pipeline tests passed |
-| **Accessibility** | `@axe-core/playwright` (`planner.spec.ts`) | **0 violations** (WCAG 2.0/2.1 A and AA) |
-| **Dependency audit** | `cd web && npm audit --omit=dev` | **0 vulnerabilities** |
-| **Android Gradle** | `cd app && .\gradlew.bat :app:testDebugUnitTest` | **Blocked on this host** (`ANDROID_HOME` / Android SDK missing) |
+| **Playwright E2E & Responsive** | `cd web && npx playwright test ... --project=chromium` | **29 / 29 passed** in Chromium (`v4-features`: 3, `responsive`: 11, `journey`: 2, `planner`: 7, `safety-platform`: 2, `safety-intelligence`: 2, `demos`: 2; includes WCAG 2.1 AA checks) |
+| **Safety API** | `cd server && npm test` | **2 / 2** API tests passed |
+| **Accessibility** | `@axe-core/playwright` (`planner.spec.ts`, `v4-features.spec.ts`, `safety-intelligence.spec.ts`) | **0 violations** (WCAG 2.0/2.1 A and AA) |
 
 <details>
 <summary><b>Reference: Project layout, Vercel deployment, Android build, and optional Supabase</b></summary>

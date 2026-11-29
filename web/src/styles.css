@@ -171,7 +171,8 @@ strong { font-weight: 650; }
 }
 .demo-banner svg { color: var(--amber); }
 .form-field { display: grid; gap: 4px; min-width: 0; }
-.form-field > span { color: var(--muted); font-size: .875rem; font-weight: 600; }
+.form-field > span,
+.form-field > label { color: var(--muted); font-size: .875rem; font-weight: 600; }
 .form-field input, .form-field select, .form-field textarea {
   width: 100%;
   min-width: 0;
@@ -610,7 +611,8 @@ body:has(.dialog[open]) { overflow: hidden; }
   font-weight: 600;
   text-align: center;
 }
-.choice-button[aria-pressed="true"] { background: var(--lime); color: var(--background); border-color: var(--lime); }
+.choice-button[aria-pressed="true"],
+.choice-button[aria-selected="true"] { background: var(--lime); color: var(--background); border-color: var(--lime); }
 .report-card { display: grid; gap: 7px; }
 .report-card .tag { flex: 0 1 auto; text-align: center; }
 .tag {

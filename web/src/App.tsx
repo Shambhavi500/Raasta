@@ -1,5 +1,10 @@
 import { Compass, HandHelping, Settings as SettingsIcon, ShieldCheck, Users } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { deleteAccountRecords, getActiveAccount, lockSession } from './auth/authStore'
+import type { UserAccount } from './auth/authTypes'
+import { WelcomeAuth } from './auth/WelcomeAuth'
+import { CustomRouteDrawer } from './custom-route/CustomRouteDrawer'
+import type { CustomRouteAssessment } from './custom-route/customRouteTypes'
 import {
   analyseJourney, applyStreetRanking, corridor, defaultPreferences, journeyOptions, plan, puneMinute,
   type Journey, type JourneyRoutes, type TravelPreferences as PreferenceValues,
@@ -13,7 +18,7 @@ import { getDemoScenario } from './demos/scenarios'
 import type { ActiveDemoState, DemoScenarioId } from './demos/scenarioTypes'
 import { useI18n } from './i18n'
 import { InsightsDashboard } from './Insights'
-import { MissingPage, PlaceSearch, Planner, TravelPreferences, Welcome, type Navigate, type TripInput } from './Planner'
+import { MissingPage, PlaceSearch, Planner, TravelPreferences, type Navigate, type TripInput } from './Planner'
 import { emptyFeedback, Feedback, Reports, validFeedback, type FeedbackLog } from './Reports'
 import { CompareRoutes, deriveRoute, JourneyDetails, RouteChecks, type PlanSnapshot, type RouteVariant } from './Routes'
 import { toPlannerEvidence, transitionConcernStatus } from './safety-platform/lifecycle'
@@ -85,12 +90,15 @@ function readPath() {
 export default function App() {
   const { t } = useI18n()
   const [path, setPath] = useState(readPath)
-  const [signedIn, setSignedIn] = useState(() => readSaved<boolean>('session', false) === true)
+  const [account, setAccount] = useState<UserAccount | null>(() => getActiveAccount())
+  const signedIn = Boolean(account)
   const [input, setInput] = useState(() => readSaved('input', initialInput, true, isInput))
   const [storedPreferences, setStoredPreferences] = useState(() => readSaved<PreferenceValues | null>('preferences', null, false, isPreferences))
   const [draftPreferences, setDraftPreferences] = useState<PreferenceValues | null>(null)
   const [snapshot, setSnapshot] = useState(() => readSaved<PlanSnapshot | null>('plan', null, true, isPlan))
   const [selected, setSelected] = useState(() => readSaved('selected', 0, true, Number.isInteger))
+  const [customRoutes, setCustomRoutes] = useState<Record<string, CustomRouteAssessment>>(() => readSaved('custom-routes', {}, true))
+  const [customSelected, setCustomSelected] = useState(() => readSaved<boolean>('custom-selected', false, true) === true)
   const [variant, setVariant] = useState<RouteVariant>(() => readSaved('variant', 'shortest', true, value => value === 'shortest' || value === 'safest'))
   const [trip, setActiveTrip] = useState(() => readSaved<ActiveTrip | null>('active', null, true, isTrip))
   const [savedFeedback, setSavedFeedback] = useState(() => readSaved<boolean>('feedback-saved', false, true) === true)
@@ -121,7 +129,9 @@ export default function App() {
   const pending = feedback.reports.filter(report => report.status === 'UNVERIFIED').length
   const currentDemo = useMemo(() => getDemoScenario(activeDemo?.scenarioId), [activeDemo])
   const simulateOfflineTiles = Boolean(activeDemo?.simulateOfflineTiles)
-  const isCalculatedPage = path === '/compare' || path === '/details'
+  const routePairKey = `${input.originId}:${input.destinationId ?? ''}`
+  const currentCustomRoute = input.destinationId ? (customRoutes[routePairKey] ?? null) : null
+  const isCalculatedPage = path === '/compare' || path === '/details' || path === '/custom-route'
   let page = path
   if (!signedIn && page !== '/insights') page = '/welcome'
   else if (page === '/welcome' && signedIn) page = '/'
@@ -159,7 +169,7 @@ export default function App() {
     if (page !== path) navigate(page, true)
     document.title = page === '/' || page === '/welcome' ? 'Raasta | Journey planner'
       : `Raasta | ${({
-        '/preferences': 'Travel preferences', '/checks': 'Checking routes', '/compare': 'Compare routes',
+        '/preferences': 'Travel preferences', '/checks': 'Checking routes', '/compare': 'Compare routes', '/custom-route': 'Draw custom route',
         '/details': 'Journey details', '/journey': 'Simulated journey', '/feedback': 'Journey complete',
         '/reports': 'Your reports', '/safety': 'Safety Intelligence', '/search/from': 'Choose a starting point', '/search/to': 'Choose a destination',
         '/community': 'Community safety', '/community/report': 'Report concern',
@@ -231,10 +241,12 @@ export default function App() {
   function clearPlan() {
     setSnapshot(null)
     setSelected(0)
+    setCustomSelected(false)
     setVariant('shortest')
     setCheckError('')
     writeSaved('plan', null, true)
     writeSaved('selected', null, true)
+    writeSaved('custom-selected', null, true)
     writeSaved('variant', null, true)
   }
 
@@ -266,7 +278,24 @@ export default function App() {
 
   function choose(index: number) {
     setSelected(index)
+    setCustomSelected(false)
     writeSaved('selected', index, true)
+    writeSaved('custom-selected', false, true)
+  }
+
+  function chooseCustom() {
+    setCustomSelected(true)
+    writeSaved('custom-selected', true, true)
+  }
+
+  function saveCustomRoute(assessment: CustomRouteAssessment) {
+    const key = `${assessment.originId}:${assessment.destinationId}`
+    const next = { ...customRoutes, [key]: assessment }
+    setCustomRoutes(next)
+    writeSaved('custom-routes', next, true)
+    setCustomSelected(true)
+    writeSaved('custom-selected', true, true)
+    navigate('/compare')
   }
 
   function chooseVariant(next: RouteVariant) {
@@ -344,9 +373,8 @@ export default function App() {
     navigate('/', true)
   }
 
-  function signIn() {
-    setSignedIn(true)
-    writeSaved('session', true)
+  function handleAuthenticated(nextAccount: UserAccount) {
+    setAccount(nextAccount)
     navigate('/', true)
   }
 
@@ -358,8 +386,8 @@ export default function App() {
   }
 
   function signOut() {
-    setSignedIn(false)
-    writeSaved('session', null)
+    lockSession()
+    setAccount(null)
     clearDemo()
     endTrip()
     changeInput(initialInput)
@@ -367,12 +395,19 @@ export default function App() {
   }
 
   function reset() {
+    if (account) {
+      deleteAccountRecords(account.id)
+    }
     setStoredPreferences(null)
     setFeedback(emptyFeedback)
     setReportReturn('/')
+    setCustomRoutes({})
+    setCustomSelected(false)
     writeSaved('preferences', null)
     writeSaved('feedback-log', null)
     writeSaved('reports-return', null, true)
+    writeSaved('custom-routes', null, true)
+    writeSaved('custom-selected', null, true)
     resetSafetyPlatformStorage()
     setPublicConcerns(loadPublicConcerns(true))
     setPrivateNotes([])
@@ -425,12 +460,14 @@ export default function App() {
 
   let content
   switch (page) {
-    case '/welcome': content = <Welcome signIn={signIn} />; break
+    case '/welcome': content = <WelcomeAuth onAuthenticated={handleAuthenticated} />; break
     case '/':
       content = <Planner input={input} change={changeInput} navigate={next => next === '/reports' ? showReports('/') : next === '/preferences' ? openPreferences() : navigate(next)}
         signOut={signOut} reset={reset} openDemos={() => setDemoModalOpen(true)}
         resume={trip && !trip.arrived ? () => navigate('/journey') : undefined}
-        simulateOfflineTiles={simulateOfflineTiles} />
+        simulateOfflineTiles={simulateOfflineTiles}
+        accountName={account?.fullName}
+        isDemoAccount={account?.isDemoAccount} />
       break
     case '/search/from':
     case '/search/to':
@@ -449,9 +486,38 @@ export default function App() {
       if (snapshot) {
         content = <CompareRoutes input={input} snapshot={snapshot} selected={selectedIndex} mappedChoice={displayChoice}
           choose={choose} variant={variant} evidence={evidence} back={() => currentDemo ? navigate('/') : openPreferences()}
-          edit={openPreferences} details={() => navigate('/details')} openSafety={() => navigate('/safety')} demoBar={demoBar} simulateOfflineTiles={simulateOfflineTiles} />
+          edit={openPreferences} details={() => navigate('/details')} openSafety={() => navigate('/safety')} demoBar={demoBar} simulateOfflineTiles={simulateOfflineTiles}
+          customRoute={currentCustomRoute}
+          customSelected={customSelected && Boolean(currentCustomRoute)}
+          onSelectCustom={chooseCustom}
+          onDrawCustomRoute={() => navigate('/custom-route')} />
       }
       break
+    case '/custom-route': {
+      const customOrigin = corridor.origins.find(o => o.id === input.originId)
+      const customDestination = corridor.destinations.find(d => d.id === input.destinationId)
+      if (customOrigin && customDestination) {
+        const baselineOptions = snapshot?.options ?? []
+        const compareBaseline = baselineOptions.length > 0 ? {
+          fastestMin: Math.min(...baselineOptions.map(o => deriveRoute(o, variant).journey.totalMin)),
+          cheapestFare: Math.min(...baselineOptions.map(o => deriveRoute(o, variant).journey.fare)),
+          lowestConcernScore: null as number | null,
+          balancedMin: deriveRoute(baselineOptions[0], variant).journey.totalMin,
+        } : undefined
+        content = <CustomRouteDrawer
+          origin={customOrigin}
+          destination={customDestination}
+          departMin={snapshot?.departure ?? input.departAt ?? puneMinute()}
+          concerns={publicConcerns}
+          existingRoute={currentCustomRoute}
+          compareBaseline={compareBaseline}
+          simulateOfflineTiles={simulateOfflineTiles}
+          onSave={saveCustomRoute}
+          onCancel={() => navigate('/compare')}
+        />
+      }
+      break
+    }
     case '/details':
       if (snapshot && displayChoice) {
         content = <JourneyDetails choice={displayChoice} reference={snapshot.options[selectedIndex === 0 ? 1 : 0]}
@@ -462,7 +528,9 @@ export default function App() {
     case '/journey':
       if (trip) content = <ActiveJourney trip={trip} setTrip={setTrip} evidence={evidence} end={endTrip}
         demoBar={demoBar} suggestedProblem={currentDemo?.suggestedProblem} suggestedActionLabel={currentDemo?.suggestedActionLabel}
-        simulateOfflineTiles={simulateOfflineTiles} onReportConcern={() => navigate('/community/report')} />
+        simulateOfflineTiles={simulateOfflineTiles} onReportConcern={() => navigate('/community/report')}
+        account={account} onlineMode={onlineMode && !simulateOfflineTiles} isDemo={Boolean(currentDemo)}
+        onOpenProfileSettings={() => navigate('/settings')} />
       break
     case '/feedback':
       if (trip) {
@@ -525,7 +593,9 @@ export default function App() {
     case '/assist':
       content = <AssistPage trip={trip} originId={input.originId} destinationId={input.destinationId} shares={trustedShares} privateNotes={privateNotes}
         onSaveShares={next => { setTrustedShares(next); saveTrustedShares(next) }}
-        onSavePrivateNotes={next => { setPrivateNotes(next); savePrivateIncidents(next) }} />
+        onSavePrivateNotes={next => { setPrivateNotes(next); savePrivateIncidents(next) }}
+        account={account} onlineMode={onlineMode && !simulateOfflineTiles} isDemo={Boolean(currentDemo)}
+        onOpenProfileSettings={() => navigate('/settings')} />
       break
     case '/settings':
       content = <SettingsPage
@@ -542,6 +612,13 @@ export default function App() {
         onClearPrivate={() => { setPrivateNotes([]); savePrivateIncidents([]); setTrustedShares([]); saveTrustedShares([]) }}
         onResetDemo={reset}
         onOpenInsights={() => navigate('/insights')}
+        account={account}
+        onAccountUpdated={updated => setAccount(updated)}
+        onAccountDeleted={() => {
+          setAccount(null)
+          navigate('/welcome', true)
+        }}
+        onSignOut={signOut}
       />
       break
     case '/insights':
