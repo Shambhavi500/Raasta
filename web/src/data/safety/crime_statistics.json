@@ -1,0 +1,48 @@
+{
+  "schemaVersion": "1.0",
+  "cityId": "pune",
+  "status": "EXTERNAL_DATASET_REQUIRED",
+  "streetLevelAvailable": false,
+  "granularity": "CITY_COMMISSIONERATE",
+  "publicationYear": 2023,
+  "sources": [
+    {
+      "id": "ncrb_crime_in_india",
+      "title": "National Crime Records Bureau (NCRB) \u2014 Crime in India (Table 1B.1, 1B.2, 3B.1, 3B.2)",
+      "url": "https://ncrb.gov.in/",
+      "granularity": "CITY_COMMISSIONERATE",
+      "note": "Pune City is tracked as one of 19 metropolitan cities (>2M population). Official PDF/XLS tables are not bundled offline; supply CSV via tools/safety_intelligence/ingest_crime_stats.py."
+    },
+    {
+      "id": "ogd_data_gov_in",
+      "title": "Open Government Data Platform India (data.gov.in)",
+      "url": "https://data.gov.in/",
+      "granularity": "DISTRICT",
+      "note": "District-wise Maharashtra crime tables (Pune City & Pune Rural) can be ingested without modifying code."
+    },
+    {
+      "id": "maharashtra_scrb",
+      "title": "Maharashtra State Crime Records Bureau (SCRB) \u2014 Crime in Maharashtra",
+      "url": "https://mahapolice.gov.in/",
+      "granularity": "CITY_COMMISSIONERATE",
+      "note": "Publishes Pune City Commissionerate and Pune Rural annual jurisdiction statistics."
+    }
+  ],
+  "verifiedQualitativeContext": [
+    {
+      "jurisdiction": "Pune City Commissionerate",
+      "granularity": "CITY_COMMISSIONERATE",
+      "publicationYear": 2023,
+      "metric": "IPC Chargesheeting Rate",
+      "value": 94.0,
+      "unit": "percent",
+      "sourceRef": "NCRB Crime in India 2023 summary"
+    }
+  ],
+  "limitations": [
+    "No open, machine-readable street-level official crime dataset is published for Pune.",
+    "District/city statistics are never converted into street-level scores or coordinates.",
+    "Missing historical incident counts are explicitly treated as 'No local crime dataset available', never as zero crime."
+  ],
+  "records": []
+}
