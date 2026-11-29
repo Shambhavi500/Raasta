@@ -2,6 +2,8 @@ import { defineConfig, devices } from '@playwright/test'
 
 const baseURL = 'http://127.0.0.1:4173'
 
+const chromePath = process.env.PLAYWRIGHT_CHROME_PATH
+
 export default defineConfig({
   testDir: './tests',
   timeout: 45_000,
@@ -16,7 +18,13 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    {
+      name: 'chromium',
+      use: {
+        ...devices['Desktop Chrome'],
+        ...(chromePath ? { launchOptions: { executablePath: chromePath } } : {}),
+      },
+    },
     { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
     { name: 'webkit', use: { ...devices['iPhone 13'] } },
   ],
