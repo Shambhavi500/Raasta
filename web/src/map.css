@@ -1,0 +1,26 @@
+.raasta-map { position: relative; isolation: isolate; width: 100%; height: 100%; min-height: 220px; background: #1f2124; }
+.raasta-map .raasta-map-canvas { position: absolute; inset: 0; background-color: #222524; background-image: linear-gradient(#ffffff09 1px, transparent 1px), linear-gradient(90deg, #ffffff09 1px, transparent 1px); background-size: 40px 40px; color: #f4f4f0; }
+.raasta-map .leaflet-tooltip { color: #f4f4f0; background: #151618; border-color: #46494e; font-family: Roboto Variable, Roboto, system-ui, sans-serif; font-size: .8125rem; }
+.raasta-map-controls { position: absolute; z-index: 1000; right: max(12px, env(safe-area-inset-right)); bottom: 32px; display: grid; gap: 5px; }
+.raasta-map-controls button, .raasta-map-offline button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 1px solid #565a60; color: #f4f4f0; background: #151618; cursor: pointer; }
+.raasta-map-controls button.raasta-recenter-active { border-color: #d4f639; color: #d4f639; box-shadow: 0 0 0 2px #d4f63944; }
+.raasta-map-controls svg { width: 20px; height: 20px; }
+.raasta-map-foot { position: absolute; z-index: 1000; bottom: 0; left: env(safe-area-inset-left); display: grid; justify-items: start; gap: 3px; max-width: calc(100% - 64px); font: .75rem/1.4 Roboto Variable, Roboto, system-ui, sans-serif; }
+.raasta-map-foot p, .raasta-map-foot a { margin: 0; padding: 3px 6px; background: #151618e6; color: #f4f4f0; }
+.raasta-map-offline { display: flex; align-items: center; gap: 4px; }
+.raasta-map-offline button { border-radius: 8px; }
+.raasta-map-dot { display: block; border: 2px solid #151618; border-radius: 50%; width: 12px; height: 12px; background: var(--pin-color, #f59e0b); box-shadow: 0 0 0 1px #f4f4f0; margin: 5px; }
+.raasta-map-dot--stop { width: 10px; height: 10px; margin: 4px; }
+.raasta-map-dot--origin { background: #f4f4f0; }
+.raasta-map-dot--destination { background: #d4f639; border-radius: 4px; }
+.raasta-map-dot--progress { background: #38bdf8; width: 16px; height: 16px; margin: 3px; box-shadow: 0 0 0 2px #f4f4f0, 0 0 0 6px #38bdf866; }
+.raasta-map-dot--nearby { background: #10b981; border-radius: 4px; }
+.raasta-map-placeholder { display: grid; place-items: center; padding: 1rem; text-align: center; }
+.raasta-map-layers { position: absolute; z-index: 1500; top: 14px; right: max(12px, env(safe-area-inset-right)); width: max-content; max-width: calc(100% - 80px); color: #f4f4f0; }
+.raasta-map-layers summary { width: fit-content; margin-left: auto; min-height: 44px; padding: 11px 13px; border: 1px solid #565a60; border-radius: 22px; background: #151618; cursor: pointer; }
+.raasta-map-layers fieldset { width: min(250px, 100%); min-width: 0; margin: 4px 0 0 auto; padding: 4px 10px 8px; border: 1px solid #565a60; border-radius: 16px; background: #151618; }
+.raasta-map-layers legend { padding: 0 5px; font-size: .8rem; background: #151618; }
+.raasta-map-layers label { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: .875rem; cursor: pointer; }
+.raasta-map-layers input { accent-color: #d4f639; }
+.raasta-map-layers p { margin: 0 0 4px; color: #a3a6ad; font-size: .8rem; }
+.raasta-map .raasta-map-caption { max-width: 110px; padding: 2px 5px; white-space: normal; text-align: center; font-size: .73rem; }
