@@ -65,3 +65,23 @@ python -I tools/geometry/validate_geometry.py
 ```
 
 Review source retrieval dates and diffs carefully before replacing checked-in assets.
+
+## 6. Urban Safety Intelligence Pipeline & API Server (`tools/safety_intelligence/` & `server/`)
+
+To rebuild the Pune geospatial grid, emergency facilities, and crime metadata bundle (`web/src/data/safety/`):
+
+```bash
+py -I tools/safety_intelligence/build_safety_grid.py
+# Optional: enrich lighting/POI tags from Overpass API or ingest an official NCRB/data.gov.in CSV:
+py -I tools/safety_intelligence/build_safety_grid.py --live-overpass --crime-csv path/to/ncrb_pune.csv
+```
+
+To run the standalone Safety Intelligence HTTP API server (Node.js 22+/24+):
+
+```bash
+node server/index.mjs
+# Run server tests:
+node --test server/server.test.mjs
+```
+
+To apply the extended PostgreSQL/PostGIS database schema, run `supabase/migrations/002_safety_intelligence_schema.sql` after `001_saferoute_schema.sql`.

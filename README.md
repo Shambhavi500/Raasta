@@ -55,6 +55,7 @@ Raasta is a cross-platform multimodal journey planner and civic accountability p
 1. **Plan and compare before leaving:** Generates feasible `Bus + Metro`, `Auto + Metro`, and `Auto all the way` itineraries, runs data freshness and source checks, and compares shortest street paths against busier, better-supported mapped streets.
 2. **Simulate and recover mid-journey:** Runs an honest trip simulation that asks the commuter to confirm bus boarding (because no live vehicle feed exists) and replans remaining legs immediately when a bus fails to arrive or a Metro connection is missed.
 3. **Report, protect, and resolve:** Lets commuters log coarse-area infrastructure or safety concerns, share selective trip summaries with expiring tokens, keep personal incident notes strictly on-device, and track municipal or facility resolution in Raasta Insights.
+4. **Explore Urban Safety Intelligence (`/safety`):** Inspects an 8-layer Leaflet safety map over `501` OSM corridor sectors and `731` mapped emergency/support POIs, checks area-level day vs. night context with explainable 6-factor scoring and confidence scores, compares **Fastest**, **Lower Observed Concern**, and **Balanced** routes, and surfaces NCRB/data.gov.in granularity limits honestly without fabricating street-level crime or streetlight counts.
 
 <p align="center">
   <img src="docs/brand/workflow.png" alt="Raasta V3 connected three-stage workflow: Stage 1 Plan and Compare using deterministic corridor ranking and Web Worker street routing, Stage 2 Simulate and Recover with boarding confirmation and stop or transfer replanning, and Stage 3 Community and Insights with coarse reporting, private note isolation, and bounded planner feedback." width="100%">
@@ -290,11 +291,13 @@ flowchart TB
 |---|---|---|
 | **Web frontend** | React `19.3.1`, TypeScript `6.0.3`, Vite `8.4.0`, Leaflet `1.9.4`, Lucide icons, Roboto Variable | [`web/src/App.tsx`](web/src/App.tsx), [`web/src/Planner.tsx`](web/src/Planner.tsx), [`web/src/Routes.tsx`](web/src/Routes.tsx), [`web/src/ActiveJourney.tsx`](web/src/ActiveJourney.tsx), [`web/src/LeafletMap.tsx`](web/src/LeafletMap.tsx) |
 | **SafeRoute & i18n** | Consensual concern lifecycle, Assist isolation, Raasta Insights, `en`/`mr`/`hi` dictionary | [`web/src/safety-platform/`](web/src/safety-platform/lifecycle.ts), [`web/src/Community.tsx`](web/src/Community.tsx), [`web/src/Assist.tsx`](web/src/Assist.tsx), [`web/src/Insights.tsx`](web/src/Insights.tsx), [`web/src/i18n/translations.ts`](web/src/i18n/translations.ts) |
+| **Safety Intelligence** | 8-layer geospatial map, explainable 6-factor scoring, 3-way safe route comparison | [`shared/safetyCore.mjs`](shared/safetyCore.mjs), [`web/src/safety-intelligence/`](web/src/safety-intelligence/SafetyIntelligenceHub.tsx), [`web/src/data/safety/`](web/src/data/safety/safety_segments.json) |
+| **Safety API server** | Optional Node.js HTTP API (rate limiting, TTL cache, viewport map, AI NLP extraction) | [`server/index.mjs`](server/index.mjs), [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md) |
 | **Deterministic engine** | Shared corridor planner, weighted ranker, recovery, Web Worker Dijkstra, geometry loader | [`web/src/engine/`](web/src/engine/planner.ts) |
 | **Android app** | Kotlin, Jetpack Compose Material 3, OSMDroid, DataStore, Kotlinx Serialization | [`app/app/src/main/java/com/raasta/app/`](app/app/src/main/java/com/raasta/app/RaastaApp.kt) |
 | **Offline shell** | Revision-hashed Service Worker precaching same-origin assets (no tile caching) | [`web/scripts/build-service-worker.mjs`](web/scripts/build-service-worker.mjs) |
-| **Optional backend** | PostgreSQL schema with Row-Level Security for public reports, audit events, and org roles | [`supabase/migrations/001_saferoute_schema.sql`](supabase/migrations/001_saferoute_schema.sql) |
-| **Asset builders** | Standard-library Python 3 pipelines + segment geometry validator | [`tools/corridor/`](tools/corridor/build_corridor.py), [`tools/safety/`](tools/safety/build_safety.py), [`tools/geometry/`](tools/geometry/build_route_geometry.py) |
+| **Optional backend** | PostgreSQL schema with Row-Level Security & conditional PostGIS spatial columns | [`supabase/migrations/001_saferoute_schema.sql`](supabase/migrations/001_saferoute_schema.sql), [`002_safety_intelligence_schema.sql`](supabase/migrations/002_safety_intelligence_schema.sql) |
+| **Asset builders** | Standard-library Python 3 pipelines, OSM/NCRB/news ingestion, & geometry validator | [`tools/corridor/`](tools/corridor/build_corridor.py), [`tools/safety/`](tools/safety/build_safety.py), [`tools/safety_intelligence/`](tools/safety_intelligence/build_safety_grid.py), [`tools/geometry/`](tools/geometry/build_route_geometry.py) |
 
 Detailed technical specs live in [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md) and [`docs/architecture/DATA_AND_GEOMETRY.md`](docs/architecture/DATA_AND_GEOMETRY.md).
 
@@ -312,6 +315,7 @@ Raasta separates sourced static snapshots, reconstructed geometry, calculated es
 | **Route geometry** | OSM Aqua Line relation `13916704` + OSRM `car`/`foot` (`2026-11-29`) | `67 / 67` validated corridor segments (`route_geometry.json`) | Road reconstructions are not live GPS traces |
 | **Map basemap** | OpenStreetMap raster tiles (`tile.openstreetmap.org`, ODbL) | Visual context beneath route polylines when online | Requires network; app keeps vector routes usable offline |
 | **Crime zones** | Fixed-seed synthetic generator (`crime_zones.json`, `2026-10-24`) | Optional explicitly labelled Android/Web overlay | **Synthetic demo data; excluded from all route scoring** |
+| **Safety Intelligence grid & crime context** | OSM `street_graph.bin` (`2026-10-24`) + NCRB / `data.gov.in` / SCRB schema (`web/src/data/safety/`) | `501` corridor sectors, `731` emergency POIs, `1,200` pedestrian ways, & explainable 6-factor scoring | City-level NCRB CSVs & live Overpass `lit` tags require external input (`UNAVAILABLE` when absent; never fabricated) |
 | **Community concerns** | Seeded fictional examples (`demo-concern-1..3`) or local/Supabase entries | Only moderated non-expired active concerns affect ranking | Demo mode uses simulated moderation on the local browser |
 | **Live state & step-free** | None | Surfaces boarding confirmation prompts and preference weights | Live bus GPS, delays, and wheelchair access are **unknown** |
 
@@ -355,12 +359,13 @@ Raasta is built around the **SafeRoute: Safer Journeys, Stronger Communities** f
 - **No live transit telemetry:** Cannot detect actual bus arrivals, delays, cancellations, or auto-rickshaw availability.
 - **Static schedule and OSM gaps:** Community GTFS bus data thins sharply after `16:00`; OSM opening-hour and street-lighting coverage is incomplete.
 - **Local demo mode by default:** Cross-device community reporting and organization-scoped moderation require configuring an external Supabase instance (`supabase/migrations/001_saferoute_schema.sql`).
+- **External crime, lighting, and LLM inputs:** Machine-readable NCRB / `data.gov.in` CSVs (`--crime-csv`), live Overpass streetlight queries (`--live-overpass`), and `GEMINI_API_KEY` / `OPENAI_API_KEY` for LLM report extraction are optional; when absent, Safety Intelligence runs offline with deterministic NLP fallback and explicit `UNAVAILABLE` data-confidence markers.
 - **Android build environment:** The Android app (`app/`) was not rebuilt or device-tested on this Windows host because `ANDROID_HOME` and an Android SDK installation are absent here.
 
 ### Future direction
 
 - Integrate official PMPML/MahaMetro GTFS-RT feeds and station step-free/elevator accessibility datasets.
-- Expand corridor coverage beyond Kharadi–Vanaz with fluent-speaker review of Marathi and Hindi translations.
+- Expand corridor and city coverage via `tools/safety_intelligence/cities/` configs, official NCRB/SCRB tabular ingestion, and fluent-speaker review of Marathi and Hindi translations.
 - Deploy verified institutional pilot instances with Supabase authentication and encrypted-at-rest client storage options for private notes.
 
 ## Run it
@@ -392,9 +397,10 @@ All checks below ran on the current workspace after repository organization (`we
 | **Geometry validator** | `python -I tools/geometry/validate_geometry.py` | **67 / 67** segments valid (`0` errors, `0` warnings) |
 | **ESLint** | `cd web && npm run lint` | **Passed** (`0` errors, `0` warnings) |
 | **TypeScript** | `cd web && npm run typecheck` | **Passed** (`tsc --noEmit` clean) |
-| **Unit & Parity tests** | `cd web && npm test` | **50 / 50 passed** (`parity.test.ts`: 42, `geometry.test.ts`: 4, `lifecycle.test.ts`: 4) |
-| **Production build** | `cd web && npm run build` | **Passed** (`dist/` + `dist/sw.js` in `427 ms`) |
-| **Playwright E2E** | `cd web && npm run test:e2e` | **37 passed, 35 browser-scoped skips, 0 failed** (`chromium`, `firefox`, `webkit`) |
+| **Unit & Parity tests** | `cd web && npm test` | **54 / 54 passed** (`parity.test.ts`: 42, `geometry.test.ts`: 4, `lifecycle.test.ts`: 4, `engine.test.ts`: 4) |
+| **Production build** | `cd web && npm run build` | **Passed** (`dist/` + `dist/sw.js`) |
+| **Playwright E2E** | `cd web && npm run test:e2e` | **26 / 26 passed** in Chromium (including `/safety` E2E & WCAG AA; Firefox/WebKit skipped locally) |
+| **Safety API & Python pipeline** | `node server/server.test.mjs` · `py -I tools/safety_intelligence/test_pipeline.py` | **2 / 2** API tests & **3 / 3** pipeline tests passed |
 | **Accessibility** | `@axe-core/playwright` (`planner.spec.ts`) | **0 violations** (WCAG 2.0/2.1 A and AA) |
 | **Dependency audit** | `cd web && npm audit --omit=dev` | **0 vulnerabilities** |
 | **Android Gradle** | `cd app && .\gradlew.bat :app:testDebugUnitTest` | **Blocked on this host** (`ANDROID_HOME` / Android SDK missing) |
@@ -411,17 +417,21 @@ Raasta/
 ├── web/                              React 19 + TypeScript + Vite + Leaflet V3 web platform
 │   ├── src/
 │   │   ├── engine/                   Deterministic planner, ranker, recovery, RSG2 Web Worker
+│   │   ├── safety-intelligence/      8-layer safety map, route comparison, & Safety Intelligence hub
 │   │   ├── safety-platform/          Community report lifecycle, storage provider, types
+│   │   ├── data/safety/              Generated Pune sectors, emergency POIs, & NCRB context JSON
 │   │   ├── demos/                    11 interactive SafeRoute demonstration scenarios
 │   │   └── i18n/                     English, Marathi, and Hindi UI translations
 │   ├── scripts/                      Revisioned Service Worker generator
 │   ├── tests/                        Playwright E2E, responsive, accessibility, and demo specs
 │   ├── vercel.json                   CSP headers and SPA rewrites
-│   └── .env.example                  Optional Supabase public env placeholders
+│   └── .env.example                  Optional Supabase & Safety API public env placeholders
+├── server/                           Optional Node.js Safety Intelligence HTTP API & tests
+├── shared/                           Shared deterministic 6-factor scoring core (safetyCore.mjs)
 ├── app/                              Native Android Kotlin + Jetpack Compose + OSMDroid app
 │   └── app/src/main/assets/          Shared corridor.json, street_graph.bin, route_geometry.json, crime_zones.json
-├── supabase/migrations/              Optional PostgreSQL + Row-Level Security schema
-├── tools/                            Python builders for corridor, street safety, and geometry validation
+├── supabase/migrations/              Optional PostgreSQL + PostGIS + Row-Level Security schemas
+├── tools/                            Python builders for corridor, street safety, safety grid, and geometry validation
 ├── docs/
 │   ├── brand/                        Official banner, workflow diagram, and Raasta logos
 │   ├── screenshots/                  Fresh V3 web, mobile, Insights, and Android reference captures
