@@ -329,12 +329,17 @@ export function SafetyIntelligenceHub({
               />
             </div>
 
-            <div className="si-legend" aria-label="Safety indicator legend">
-              <span><i style={{ background: '#10B981' }} /> Lower concern</span>
-              <span><i style={{ background: '#EAB308' }} /> Moderate</span>
-              <span><i style={{ background: '#F59E0B' }} /> Elevated</span>
-              <span><i style={{ background: '#DC2626' }} /> Higher concern</span>
-              <span><i style={{ background: '#6B7280' }} /> Insufficient data</span>
+            <div className="si-legend-card" aria-label="Safety indicator colour guide">
+              <div className="si-legend">
+                <span><i style={{ background: '#10B981' }} /> <strong>Green:</strong> Lower concern (busier streets, mapped support)</span>
+                <span><i style={{ background: '#EAB308' }} /> <strong>Yellow:</strong> Moderate concern</span>
+                <span><i style={{ background: '#F59E0B' }} /> <strong>Orange:</strong> Elevated concern</span>
+                <span><i style={{ background: '#DC2626' }} /> <strong>Red:</strong> Higher concern (sparse support / active reports)</span>
+                <span><i style={{ background: '#6B7280' }} /> <strong>Grey:</strong> Insufficient data (not assumed safe)</span>
+              </div>
+              <p className="si-legend-markers muted">
+                Map pins: <strong className="si-key-police">P</strong> Police · <strong className="si-key-med">H</strong> Hospital / Clinic · <strong>+N</strong> Nearby cluster (click/zoom) · <strong>Dots</strong> Community reports
+              </p>
             </div>
           </div>
 

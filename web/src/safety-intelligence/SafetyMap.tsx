@@ -5,7 +5,106 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { MapPath } from '../MapPanel'
 import type { PublicConcernReport } from '../safety-platform/types'
 import { corridorAreas, getCategoryMeta } from '../safety-platform/categories'
-import type { AssessedSegment, EmergencyFacility, TimeBucket } from './service'
+import { haversineMetres, type AssessedSegment, type EmergencyFacility, type TimeBucket } from './service'
+
+function hexToRgb(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '')
+  const num = parseInt(clean, 16)
+  return [(num >> 16) & 255, (num >> 8) & 255, num & 255]
+}
+
+class SmoothHeatmapLayer extends L.Layer {
+  private canvas: HTMLCanvasElement | null = null
+  private offscreen: HTMLCanvasElement | null = null
+  private segments: AssessedSegment[] = []
+
+  setSegments(segments: AssessedSegment[]) {
+    this.segments = segments
+    this.redraw()
+  }
+
+  onAdd(map: L.Map): this {
+    const pane = map.getPane('heatmapPane') ?? map.getPanes().overlayPane
+    const canvas = document.createElement('canvas')
+    canvas.className = 'si-smooth-heatmap leaflet-zoom-hide'
+    pane.appendChild(canvas)
+    this.canvas = canvas
+    this.offscreen = document.createElement('canvas')
+    map.on('moveend zoomend resize viewreset', this.redraw, this)
+    this.redraw()
+    return this
+  }
+
+  onRemove(map: L.Map): this {
+    map.off('moveend zoomend resize viewreset', this.redraw, this)
+    this.canvas?.remove()
+    this.canvas = null
+    this.offscreen = null
+    return this
+  }
+
+  redraw = () => {
+    const map = this._map
+    const canvas = this.canvas
+    const offscreen = this.offscreen
+    if (!map || !canvas || !offscreen) return
+
+    const size = map.getSize()
+    if (size.x <= 0 || size.y <= 0) return
+    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    const topLeft = map.containerPointToLayerPoint([0, 0])
+    L.DomUtil.setPosition(canvas, topLeft)
+
+    canvas.width = Math.round(size.x * dpr)
+    canvas.height = Math.round(size.y * dpr)
+    canvas.style.width = `${size.x}px`
+    canvas.style.height = `${size.y}px`
+
+    offscreen.width = canvas.width
+    offscreen.height = canvas.height
+
+    const ctx = canvas.getContext('2d')
+    const offCtx = offscreen.getContext('2d')
+    if (!ctx || !offCtx) return
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    offCtx.clearRect(0, 0, offscreen.width, offscreen.height)
+    if (!this.segments.length) return
+
+    const center = map.getCenter()
+    const p1 = map.latLngToContainerPoint(center)
+    const p2 = map.latLngToContainerPoint([center.lat + 720 / 111_320, center.lng])
+    const radiusPx = Math.max(22, Math.abs(p1.y - p2.y)) * dpr
+
+    offCtx.save()
+    if ('filter' in offCtx) {
+      offCtx.filter = `blur(${Math.round(Math.max(6, radiusPx * 0.22))}px)`
+    }
+    for (const seg of this.segments) {
+      const pt = map.latLngToContainerPoint([seg.center.lat, seg.center.lon])
+      const x = pt.x * dpr
+      const y = pt.y * dpr
+      if (x < -radiusPx || x > offscreen.width + radiusPx || y < -radiusPx || y > offscreen.height + radiusPx) {
+        continue
+      }
+      const [r, g, b] = hexToRgb(seg.assessment.color)
+      const grad = offCtx.createRadialGradient(x, y, 0, x, y, radiusPx)
+      grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0.52)`)
+      grad.addColorStop(0.5, `rgba(${r}, ${g}, ${b}, 0.28)`)
+      grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`)
+      offCtx.fillStyle = grad
+      offCtx.beginPath()
+      offCtx.arc(x, y, radiusPx, 0, Math.PI * 2)
+      offCtx.fill()
+    }
+    offCtx.restore()
+
+    ctx.save()
+    ctx.globalAlpha = 0.78
+    ctx.drawImage(offscreen, 0, 0)
+    ctx.restore()
+  }
+}
 
 export type SafetyLayerId =
   | 'heatmap'
@@ -88,6 +187,7 @@ export function SafetyMap({
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
   const canvasRef = useRef<L.Canvas | null>(null)
+  const heatmapLayerRef = useRef<SmoothHeatmapLayer | null>(null)
   const layerGroupRef = useRef<L.LayerGroup | null>(null)
   const tileLayerRef = useRef<L.TileLayer | null>(null)
   const onSelectRef = useRef(onSelectSegment)
@@ -116,7 +216,11 @@ export function SafetyMap({
       maxZoom: 18,
     }).setView([18.532, 73.882], 12)
     mapRef.current = map
+    const heatmapPane = map.createPane('heatmapPane')
+    heatmapPane.style.zIndex = '380'
+    heatmapPane.style.pointerEvents = 'none'
     canvasRef.current = L.canvas({ padding: 0.25 })
+    heatmapLayerRef.current = new SmoothHeatmapLayer().addTo(map)
     layerGroupRef.current = L.layerGroup().addTo(map)
 
     const syncViewport = () => {
@@ -205,29 +309,37 @@ export function SafetyMap({
   }, [boundsBox, segments])
 
   useEffect(() => {
+    const heatLayer = heatmapLayerRef.current
+    if (!heatLayer) return
+    heatLayer.setSegments(layers.heatmap ? visibleSegments : [])
+  }, [layers.heatmap, visibleSegments])
+
+  useEffect(() => {
     const group = layerGroupRef.current
     const renderer = canvasRef.current
     if (!group || !renderer) return
     group.clearLayers()
 
-    // 1. Heatmap grid layer
+    // 1. Smooth heatmap hit targets & selected sector ring (visual gradient rendered on SmoothHeatmapLayer)
     if (layers.heatmap) {
       for (const seg of visibleSegments) {
         const isSelected = seg.id === selectedSegmentId
-        const rect = L.rectangle(seg.bounds, {
+        const hit = L.circle([seg.center.lat, seg.center.lon], {
           renderer,
+          radius: isSelected ? 340 : 300,
           color: isSelected ? '#D4F639' : seg.assessment.color,
-          weight: isSelected ? 2.5 : 0.8,
-          opacity: isSelected ? 1 : 0.55,
+          weight: isSelected ? 2.5 : 0,
+          stroke: isSelected,
+          dashArray: isSelected ? '6 4' : undefined,
           fillColor: seg.assessment.color,
-          fillOpacity: isSelected ? 0.44 : 0.28,
+          fillOpacity: isSelected ? 0.14 : 0.005,
         })
-        rect.bindTooltip(
+        hit.bindTooltip(
           `${seg.name} · ${seg.assessment.assessmentLabel}${seg.assessment.indicatorScore !== null ? ` (${seg.assessment.indicatorScore}/100)` : ''}`,
           { sticky: true },
         )
-        rect.on('click', () => onSelectRef.current(seg))
-        rect.addTo(group)
+        hit.on('click', () => onSelectRef.current(seg))
+        hit.addTo(group)
       }
     }
 
@@ -417,6 +529,9 @@ export function SafetyMap({
           <p role="status">
             {simulateOfflineTiles ? 'Simulated network failure · Using bundled geospatial grid' : 'Map tiles unavailable · Vector safety grid active'}
           </p>
+        )}
+        {layers.heatmap && visibleSegments.length === 0 && (
+          <p role="status">Pan to Pune corridor ({Math.round(haversineMetres(18.532, 73.882, 18.5529, 73.9478) / 1000)} km)</p>
         )}
         <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">
           © OpenStreetMap contributors

@@ -37,3 +37,4 @@
 .si-cluster { width: 28px; height: 28px; font-size: 10px; }
 .si-pin-police, .si-cluster-police { background: #38bdf8; }
 .si-pin-med, .si-cluster-med { background: #10b981; }
+.si-smooth-heatmap { pointer-events: none; }

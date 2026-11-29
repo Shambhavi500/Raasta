@@ -21,6 +21,8 @@ test('Safety Intelligence map, layers, area search, safe route comparison, and r
   // Wait for geospatial bundle & interactive map canvas to render
   await expect(page.getByText(/Factor breakdown \(transparent weights\)/)).toBeVisible()
   await expect(page.locator('.si-map-frame .leaflet-container')).toBeVisible()
+  await expect(page.locator('.si-map-frame canvas.si-smooth-heatmap')).toBeVisible()
+  await expect(page.locator('.si-legend-card')).toContainText(/Green:.*Lower concern/i)
 
   // Switch time-of-day lens
   await page.getByRole('button', { name: 'Nighttime' }).click()

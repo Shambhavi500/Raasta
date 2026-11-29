@@ -891,15 +891,26 @@ body:has(.dialog[open]) { overflow: hidden; }
   border: 1px solid var(--outline);
 }
 .si-map { height: 100%; }
+.si-legend-card {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--outline);
+  border-radius: var(--radius);
+  background: var(--raised);
+}
 .si-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 8px 14px;
   font-size: .8125rem;
-  color: var(--muted);
+  color: var(--text);
 }
 .si-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.si-legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.si-legend i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+.si-legend-markers { font-size: .78rem; margin: 0; }
+.si-key-police { color: var(--metro); }
+.si-key-med { color: var(--success); }
 .si-panel { display: grid; gap: 14px; align-content: start; min-width: 0; }
 .si-sector-header {
   display: flex;
