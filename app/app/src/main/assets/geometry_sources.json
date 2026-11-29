@@ -1,0 +1,819 @@
+{
+  "generatedOn": "2026-11-29",
+  "segmentCount": 67,
+  "classifications": {
+    "SOURCE_PROVIDED": "Source-provided geometry",
+    "NETWORK_RECONSTRUCTED": "Network-reconstructed geometry",
+    "APPROXIMATE": "Approximate geometry",
+    "SCHEMATIC": "Schematic geometry",
+    "UNAVAILABLE": "Unavailable geometry"
+  },
+  "sources": [
+    {
+      "id": "osm_aqua_line",
+      "title": "Pune Metro Aqua Line track geometry (OpenStreetMap relation 13916704 & way 1489080775)",
+      "url": "https://www.openstreetmap.org/relation/13916704",
+      "retrieved": "2026-11-29",
+      "mode": "METRO",
+      "classification": "SOURCE_PROVIDED",
+      "confidence": "HIGH",
+      "limitations": "Mapped railway=subway viaduct alignment; station entry/exit paths inside stations are simplified.",
+      "license": "OpenStreetMap data © OpenStreetMap contributors, ODbL 1.0."
+    },
+    {
+      "id": "pmpml_gtfs_osrm_car",
+      "title": "PMPML static GTFS stop sequences + OpenStreetMap road-network reconstruction (OSRM car)",
+      "url": "https://rt-bucket.blrtransit.com/rt/control/static/gtfs.zip",
+      "retrieved": "2026-11-29",
+      "mode": "BUS",
+      "classification": "NETWORK_RECONSTRUCTED",
+      "confidence": "MEDIUM",
+      "limitations": "GTFS shapes.txt contains stop-to-stop chords only, so road paths are reconstructed via OSRM car through the ordered GTFS stop sequence (pruning stops pinned to opposite dual-carriageway lanes). Not an official PMPML GPS trace.",
+      "license": "PMPML community GTFS; road network © OpenStreetMap contributors, ODbL 1.0."
+    },
+    {
+      "id": "osrm_foot",
+      "title": "OpenStreetMap pedestrian network (OSRM foot profile)",
+      "url": "https://routing.openstreetmap.de/about.html",
+      "retrieved": "2026-11-29",
+      "mode": "WALK",
+      "classification": "NETWORK_RECONSTRUCTED",
+      "confidence": "MEDIUM",
+      "limitations": "Computed on OSM pedestrian-accessible ways; local sidewalk quality, temporary barriers, and step-free accessibility are unknown.",
+      "license": "OpenStreetMap data © OpenStreetMap contributors, ODbL 1.0."
+    },
+    {
+      "id": "osrm_car",
+      "title": "OpenStreetMap drivable road network (OSRM car profile)",
+      "url": "https://routing.openstreetmap.de/about.html",
+      "retrieved": "2026-11-29",
+      "mode": "AUTO",
+      "classification": "NETWORK_RECONSTRUCTED",
+      "confidence": "MEDIUM",
+      "limitations": "Computed on OSM drivable roads with one-way rules; represents an estimated road route rather than live driver navigation or traffic.",
+      "license": "OpenStreetMap data © OpenStreetMap contributors, ODbL 1.0."
+    },
+    {
+      "id": "station_entrance",
+      "title": "Ramwadi Metro station entrance connector",
+      "url": "https://www.openstreetmap.org/node/11699340657",
+      "retrieved": "2026-11-29",
+      "mode": "WALK",
+      "classification": "APPROXIMATE",
+      "confidence": "LOW",
+      "limitations": "Short intra-station entrance connector where drop-off and platform share station coordinates.",
+      "license": "OpenStreetMap data © OpenStreetMap contributors, ODbL 1.0."
+    }
+  ],
+  "segmentDetails": {
+    "METRO|Aqua Line|Ramwadi|Vanaz": {
+      "expectedM": 14660,
+      "note": "Pune Metro Aqua Line railway=subway track geometry from OpenStreetMap relation 13916704."
+    },
+    "METRO|Aqua Line|Ramwadi|Anand Nagar": {
+      "expectedM": 13620,
+      "note": "Pune Metro Aqua Line railway=subway track geometry from OpenStreetMap relation 13916704."
+    },
+    "METRO|Aqua Line|Ramwadi|Deccan Gymkhana": {
+      "expectedM": 9870,
+      "note": "Pune Metro Aqua Line railway=subway track geometry from OpenStreetMap relation 13916704."
+    },
+    "BUS|234|World Trade Center|Ramwadi Metro Station": {
+      "expectedM": 5570,
+      "note": "Road-network reconstruction constrained by 15 ordered PMPML GTFS stops for route 234.",
+      "gtfsStopsTotal": 15,
+      "waypointsUsed": 11,
+      "prunedOppositeCarriagewayStops": [
+        "Rakshak Nagar",
+        "Viman Nagar Corner",
+        "5 Wa Mile",
+        "Tata Guardroom"
+      ],
+      "allStopNames": [
+        "World Trade Center",
+        "Kharadi Police Chowki",
+        "Kharadi Gaon",
+        "Patil Vasti",
+        "It Tower",
+        "Rakshak Nagar",
+        "Yashwant Nagar Kharadi",
+        "Saibaba Mandir Kharadi",
+        "Bidi Kamgar Vasahat Kharadi",
+        "Sangarsh Nagar",
+        "Sunita Nagar",
+        "Tata Guardroom",
+        "5 Wa Mile",
+        "Viman Nagar Corner",
+        "Ramwadi Metro Station"
+      ],
+      "allStopCoords": [
+        [
+          18.5529,
+          73.9478
+        ],
+        [
+          18.549,
+          73.947403
+        ],
+        [
+          18.548352,
+          73.945981
+        ],
+        [
+          18.549196,
+          73.942696
+        ],
+        [
+          18.549801,
+          73.940201
+        ],
+        [
+          18.552588,
+          73.937443
+        ],
+        [
+          18.553786,
+          73.935674
+        ],
+        [
+          18.555393,
+          73.934024
+        ],
+        [
+          18.557015,
+          73.932468
+        ],
+        [
+          18.559,
+          73.931297
+        ],
+        [
+          18.5597,
+          73.928001
+        ],
+        [
+          18.562901,
+          73.928703
+        ],
+        [
+          18.562139,
+          73.923365
+        ],
+        [
+          18.560827,
+          73.917613
+        ],
+        [
+          18.557211,
+          73.90868
+        ]
+      ],
+      "osrmDistanceM": 5781,
+      "expectedRideM": 5570
+    },
+    "WALK||Ramwadi Metro Station|Ramwadi Metro platform": {
+      "expectedM": 92,
+      "note": "Pedestrian transfer from Ramwadi bus stop to Ramwadi Metro station."
+    },
+    "BUS|235|Kharadi Gaon|Ramwadi Metro Station": {
+      "expectedM": 4900,
+      "note": "Road-network reconstruction constrained by 13 ordered PMPML GTFS stops for route 235.",
+      "gtfsStopsTotal": 13,
+      "waypointsUsed": 12,
+      "prunedOppositeCarriagewayStops": [
+        "Rakshak Nagar"
+      ],
+      "allStopNames": [
+        "Kharadi Gaon",
+        "Patil Vasti",
+        "It Tower",
+        "Rakshak Nagar",
+        "Yashwant Nagar Kharadi",
+        "Saibaba Mandir Kharadi",
+        "Bidi Kamgar Vasahat Kharadi",
+        "Sangarsh Nagar",
+        "Sunita Nagar",
+        "Tata Guardroom",
+        "5 Wa Mile",
+        "Viman Nagar Corner",
+        "Ramwadi Metro Station"
+      ],
+      "allStopCoords": [
+        [
+          18.548352,
+          73.945981
+        ],
+        [
+          18.549196,
+          73.942696
+        ],
+        [
+          18.549801,
+          73.940201
+        ],
+        [
+          18.552588,
+          73.937443
+        ],
+        [
+          18.553786,
+          73.935674
+        ],
+        [
+          18.555393,
+          73.934024
+        ],
+        [
+          18.557015,
+          73.932468
+        ],
+        [
+          18.559,
+          73.931297
+        ],
+        [
+          18.5597,
+          73.928001
+        ],
+        [
+          18.562475,
+          73.927879
+        ],
+        [
+          18.562139,
+          73.923365
+        ],
+        [
+          18.561122,
+          73.919497
+        ],
+        [
+          18.556624,
+          73.908084
+        ]
+      ],
+      "osrmDistanceM": 5133,
+      "expectedRideM": 4900
+    },
+    "WALK||World Trade Center, Kharadi|Kharadi Gaon": {
+      "expectedM": 626,
+      "note": "Pedestrian route along OpenStreetMap walkways and accessible streets."
+    },
+    "BUS|METRO SHUTTLE 20|World Trade Center No. 3 Kharadi|Ramwadi Metro Station": {
+      "expectedM": 6360,
+      "note": "Road-network reconstruction constrained by 15 ordered PMPML GTFS stops for route METRO SHUTTLE 20.",
+      "gtfsStopsTotal": 15,
+      "waypointsUsed": 14,
+      "prunedOppositeCarriagewayStops": [
+        "Nexa Showroom"
+      ],
+      "allStopNames": [
+        "World Trade Center No. 3 Kharadi",
+        "Raghoji Chavan Chowk Kharadi",
+        "Clover Galleria Society Kharadi",
+        "Town Down Chowk Kharadi",
+        "Janakbaba Darga",
+        "Kharadi Bypass",
+        "Chandan Nagar",
+        "Tata Guardroom",
+        "5 Wa Mile",
+        "Viman Nagar Corner",
+        "Hyatt Residency",
+        "Wakefield It Company",
+        "Sakore Nagar",
+        "Nexa Showroom",
+        "Ramwadi Metro Station"
+      ],
+      "allStopCoords": [
+        [
+          18.551411,
+          73.94752
+        ],
+        [
+          18.555022,
+          73.947316
+        ],
+        [
+          18.557056,
+          73.94678
+        ],
+        [
+          18.560148,
+          73.945691
+        ],
+        [
+          18.56473,
+          73.943507
+        ],
+        [
+          18.562314,
+          73.937559
+        ],
+        [
+          18.563168,
+          73.933075
+        ],
+        [
+          18.562901,
+          73.928703
+        ],
+        [
+          18.562139,
+          73.923365
+        ],
+        [
+          18.561122,
+          73.919497
+        ],
+        [
+          18.559265,
+          73.911568
+        ],
+        [
+          18.560541,
+          73.91168
+        ],
+        [
+          18.561899,
+          73.911201
+        ],
+        [
+          18.5623,
+          73.907097
+        ],
+        [
+          18.557211,
+          73.90868
+        ]
+      ],
+      "osrmDistanceM": 7827,
+      "expectedRideM": 6360
+    },
+    "WALK||World Trade Center, Kharadi|World Trade Center No. 3 Kharadi": {
+      "expectedM": 363,
+      "note": "Pedestrian route along OpenStreetMap walkways and accessible streets."
+    },
+    "BUS|234|Eon Phase 2|Ramwadi Metro Station": {
+      "expectedM": 8650,
+      "note": "Road-network reconstruction constrained by 22 ordered PMPML GTFS stops for route 234.",
+      "gtfsStopsTotal": 22,
+      "waypointsUsed": 18,
+      "prunedOppositeCarriagewayStops": [
+        "Rakshak Nagar",
+        "Viman Nagar Corner",
+        "5 Wa Mile",
+        "Tata Guardroom"
+      ],
+      "allStopNames": [
+        "Eon Phase 2",
+        "Gera Society",
+        "Sakore Nagar Courner",
+        "Tulja Bhawani Nagar",
+        "Mio Plaza Chowk",
+        "Forest Counti",
+        "Eon Chowk",
+        "World Trade Center",
+        "Kharadi Police Chowki",
+        "Kharadi Gaon",
+        "Patil Vasti",
+        "It Tower",
+        "Rakshak Nagar",
+        "Yashwant Nagar Kharadi",
+        "Saibaba Mandir Kharadi",
+        "Bidi Kamgar Vasahat Kharadi",
+        "Sangarsh Nagar",
+        "Sunita Nagar",
+        "Tata Guardroom",
+        "5 Wa Mile",
+        "Viman Nagar Corner",
+        "Ramwadi Metro Station"
+      ],
+      "allStopCoords": [
+        [
+          18.5525,
+          73.955902
+        ],
+        [
+          18.559833,
+          73.955082
+        ],
+        [
+          18.563848,
+          73.953116
+        ],
+        [
+          18.563801,
+          73.949402
+        ],
+        [
+          18.5595,
+          73.949898
+        ],
+        [
+          18.557692,
+          73.94972
+        ],
+        [
+          18.5539,
+          73.950104
+        ],
+        [
+          18.5529,
+          73.9478
+        ],
+        [
+          18.549,
+          73.947403
+        ],
+        [
+          18.548352,
+          73.945981
+        ],
+        [
+          18.549196,
+          73.942696
+        ],
+        [
+          18.549801,
+          73.940201
+        ],
+        [
+          18.552588,
+          73.937443
+        ],
+        [
+          18.553786,
+          73.935674
+        ],
+        [
+          18.555393,
+          73.934024
+        ],
+        [
+          18.557015,
+          73.932468
+        ],
+        [
+          18.559,
+          73.931297
+        ],
+        [
+          18.5597,
+          73.928001
+        ],
+        [
+          18.562901,
+          73.928703
+        ],
+        [
+          18.562139,
+          73.923365
+        ],
+        [
+          18.560827,
+          73.917613
+        ],
+        [
+          18.557211,
+          73.90868
+        ]
+      ],
+      "osrmDistanceM": 9048,
+      "expectedRideM": 8650
+    },
+    "BUS|METRO SHUTTLE 20|Common Zone Kharadi|Ramwadi Metro Station": {
+      "expectedM": 7540,
+      "note": "Road-network reconstruction constrained by 19 ordered PMPML GTFS stops for route METRO SHUTTLE 20.",
+      "gtfsStopsTotal": 19,
+      "waypointsUsed": 18,
+      "prunedOppositeCarriagewayStops": [
+        "Nexa Showroom"
+      ],
+      "allStopNames": [
+        "Common Zone Kharadi",
+        "Gera Towers Kharadi",
+        "E Von It Park No. 1 Kharadi",
+        "World Trade Center No. 5 Kharadi",
+        "World Trade Center No. 3 Kharadi",
+        "Raghoji Chavan Chowk Kharadi",
+        "Clover Galleria Society Kharadi",
+        "Town Down Chowk Kharadi",
+        "Janakbaba Darga",
+        "Kharadi Bypass",
+        "Chandan Nagar",
+        "Tata Guardroom",
+        "5 Wa Mile",
+        "Viman Nagar Corner",
+        "Hyatt Residency",
+        "Wakefield It Company",
+        "Sakore Nagar",
+        "Nexa Showroom",
+        "Ramwadi Metro Station"
+      ],
+      "allStopCoords": [
+        [
+          18.554337,
+          73.955437
+        ],
+        [
+          18.554214,
+          73.952759
+        ],
+        [
+          18.552137,
+          73.949532
+        ],
+        [
+          18.549809,
+          73.94862
+        ],
+        [
+          18.551411,
+          73.94752
+        ],
+        [
+          18.555022,
+          73.947316
+        ],
+        [
+          18.557056,
+          73.94678
+        ],
+        [
+          18.560148,
+          73.945691
+        ],
+        [
+          18.56473,
+          73.943507
+        ],
+        [
+          18.562314,
+          73.937559
+        ],
+        [
+          18.563168,
+          73.933075
+        ],
+        [
+          18.562901,
+          73.928703
+        ],
+        [
+          18.562139,
+          73.923365
+        ],
+        [
+          18.561122,
+          73.919497
+        ],
+        [
+          18.559265,
+          73.911568
+        ],
+        [
+          18.560541,
+          73.91168
+        ],
+        [
+          18.561899,
+          73.911201
+        ],
+        [
+          18.5623,
+          73.907097
+        ],
+        [
+          18.557211,
+          73.90868
+        ]
+      ],
+      "osrmDistanceM": 9255,
+      "expectedRideM": 7540
+    },
+    "WALK||EON IT Park Phase 2, Kharadi|Common Zone Kharadi": {
+      "expectedM": 222,
+      "note": "Pedestrian route along OpenStreetMap walkways and accessible streets."
+    },
+    "WALK||Ramwadi Metro|Ramwadi Metro platform": {
+      "expectedM": 0,
+      "note": "Station entry transition at Ramwadi Metro."
+    },
+    "WALK||Vanaz|Vanaj Corner, Kothrud": {
+      "expectedM": 262,
+      "note": "Pedestrian route from Aqua Line metro station to destination."
+    },
+    "WALK||Anand Nagar|Anand Nagar, Kothrud": {
+      "expectedM": 328,
+      "note": "Pedestrian route from Aqua Line metro station to destination."
+    },
+    "WALK||Deccan Gymkhana|Deccan Gymkhana": {
+      "expectedM": 306,
+      "note": "Pedestrian route from Aqua Line metro station to destination."
+    },
+    "WALK||World Trade Center|Kharadi Gaon": {
+      "expectedM": 626,
+      "note": "Pedestrian transfer between Kharadi recovery bus stops."
+    },
+    "WALK||World Trade Center|World Trade Center No. 3 Kharadi": {
+      "expectedM": 363,
+      "note": "Pedestrian transfer between Kharadi recovery bus stops."
+    },
+    "WALK||World Trade Center|Eon Phase 2": {
+      "expectedM": 1136,
+      "note": "Pedestrian transfer between Kharadi recovery bus stops."
+    },
+    "WALK||World Trade Center|Common Zone Kharadi": {
+      "expectedM": 915,
+      "note": "Pedestrian transfer between Kharadi recovery bus stops."
+    },
+    "WALK||Kharadi Gaon|World Trade Center": {
+      "expectedM": 626,
+      "note": "Pedestrian transfer between Kharadi recovery bus stops."
+    },
+    "WALK||Kharadi Gaon|World Trade Center No. 3 Kharadi": {
+      "expectedM": 447,
+      "note": "Pedestrian transfer between Kharadi recovery bus stops."
+    },
+    "WALK||Kharadi Gaon|Eon Phase 2": {
+      "expectedM": 1384,
+      "note": "Pedestrian transfer between Kharadi recovery bus stops."
+    },
+    "WALK||Kharadi Gaon|Common Zone Kharadi": {
+      "expectedM": 1480,
+      "note": "Pedestrian transfer between Kharadi recovery bus stops."
+    },
+    "WALK||World Trade Center No. 3 Kharadi|World Trade Center": {
+      "expectedM": 363,
+      "note": "Pedestrian transfer between Kharadi recovery bus stops."
+    },
+    "WALK||World Trade Center No. 3 Kharadi|Kharadi Gaon": {
+      "expectedM": 447,
+      "note": "Pedestrian transfer between Kharadi recovery bus stops."
+    },
+    "WALK||World Trade Center No. 3 Kharadi|Eon Phase 2": {
+      "expectedM": 1327,
+      "note": "Pedestrian transfer between Kharadi recovery bus stops."
+    },
+    "WALK||World Trade Center No. 3 Kharadi|Common Zone Kharadi": {
+      "expectedM": 1105,
+      "note": "Pedestrian transfer between Kharadi recovery bus stops."
+    },
+    "WALK||Eon Phase 2|World Trade Center": {
+      "expectedM": 1136,
+      "note": "Pedestrian transfer between Kharadi recovery bus stops."
+    },
+    "WALK||Eon Phase 2|Kharadi Gaon": {
+      "expectedM": 1384,
+      "note": "Pedestrian transfer between Kharadi recovery bus stops."
+    },
+    "WALK||Eon Phase 2|World Trade Center No. 3 Kharadi": {
+      "expectedM": 1327,
+      "note": "Pedestrian transfer between Kharadi recovery bus stops."
+    },
+    "WALK||Eon Phase 2|Common Zone Kharadi": {
+      "expectedM": 222,
+      "note": "Pedestrian transfer between Kharadi recovery bus stops."
+    },
+    "WALK||Common Zone Kharadi|World Trade Center": {
+      "expectedM": 915,
+      "note": "Pedestrian transfer between Kharadi recovery bus stops."
+    },
+    "WALK||Common Zone Kharadi|Kharadi Gaon": {
+      "expectedM": 1480,
+      "note": "Pedestrian transfer between Kharadi recovery bus stops."
+    },
+    "WALK||Common Zone Kharadi|World Trade Center No. 3 Kharadi": {
+      "expectedM": 1105,
+      "note": "Pedestrian transfer between Kharadi recovery bus stops."
+    },
+    "WALK||Common Zone Kharadi|Eon Phase 2": {
+      "expectedM": 222,
+      "note": "Pedestrian transfer between Kharadi recovery bus stops."
+    },
+    "AUTO||World Trade Center, Kharadi|Ramwadi Metro": {
+      "expectedM": 6210,
+      "note": "Drivable road route estimated on OpenStreetMap road network."
+    },
+    "AUTO||EON IT Park Phase 2, Kharadi|Ramwadi Metro": {
+      "expectedM": 6800,
+      "note": "Drivable road route estimated on OpenStreetMap road network."
+    },
+    "AUTO||World Trade Center, Kharadi|Vanaj Corner, Kothrud": {
+      "expectedM": 20320,
+      "note": "Drivable road route estimated on OpenStreetMap road network."
+    },
+    "AUTO||World Trade Center, Kharadi|Anand Nagar, Kothrud": {
+      "expectedM": 19720,
+      "note": "Drivable road route estimated on OpenStreetMap road network."
+    },
+    "AUTO||World Trade Center, Kharadi|Deccan Gymkhana": {
+      "expectedM": 15540,
+      "note": "Drivable road route estimated on OpenStreetMap road network."
+    },
+    "AUTO||EON IT Park Phase 2, Kharadi|Vanaj Corner, Kothrud": {
+      "expectedM": 20920,
+      "note": "Drivable road route estimated on OpenStreetMap road network."
+    },
+    "AUTO||EON IT Park Phase 2, Kharadi|Anand Nagar, Kothrud": {
+      "expectedM": 20310,
+      "note": "Drivable road route estimated on OpenStreetMap road network."
+    },
+    "AUTO||EON IT Park Phase 2, Kharadi|Deccan Gymkhana": {
+      "expectedM": 16140,
+      "note": "Drivable road route estimated on OpenStreetMap road network."
+    },
+    "AUTO||World Trade Center|Ramwadi Metro": {
+      "expectedM": 6210,
+      "note": "Drivable road route estimated on OpenStreetMap road network."
+    },
+    "AUTO||World Trade Center|Vanaj Corner, Kothrud": {
+      "expectedM": 20320,
+      "note": "Drivable road route estimated on OpenStreetMap road network."
+    },
+    "AUTO||World Trade Center|Anand Nagar, Kothrud": {
+      "expectedM": 19720,
+      "note": "Drivable road route estimated on OpenStreetMap road network."
+    },
+    "AUTO||World Trade Center|Deccan Gymkhana": {
+      "expectedM": 15540,
+      "note": "Drivable road route estimated on OpenStreetMap road network."
+    },
+    "AUTO||Kharadi Gaon|Ramwadi Metro": {
+      "expectedM": 5560,
+      "note": "Drivable road route estimated on OpenStreetMap road network."
+    },
+    "AUTO||Kharadi Gaon|Vanaj Corner, Kothrud": {
+      "expectedM": 19680,
+      "note": "Drivable road route estimated on OpenStreetMap road network."
+    },
+    "AUTO||Kharadi Gaon|Anand Nagar, Kothrud": {
+      "expectedM": 19070,
+      "note": "Drivable road route estimated on OpenStreetMap road network."
+    },
+    "AUTO||Kharadi Gaon|Deccan Gymkhana": {
+      "expectedM": 14900,
+      "note": "Drivable road route estimated on OpenStreetMap road network."
+    },
+    "AUTO||World Trade Center No. 3 Kharadi|Ramwadi Metro": {
+      "expectedM": 5510,
+      "note": "Drivable road route estimated on OpenStreetMap road network."
+    },
+    "AUTO||World Trade Center No. 3 Kharadi|Vanaj Corner, Kothrud": {
+      "expectedM": 19620,
+      "note": "Drivable road route estimated on OpenStreetMap road network."
+    },
+    "AUTO||World Trade Center No. 3 Kharadi|Anand Nagar, Kothrud": {
+      "expectedM": 19010,
+      "note": "Drivable road route estimated on OpenStreetMap road network."
+    },
+    "AUTO||World Trade Center No. 3 Kharadi|Deccan Gymkhana": {
+      "expectedM": 14840,
+      "note": "Drivable road route estimated on OpenStreetMap road network."
+    },
+    "AUTO||Eon Phase 2|Ramwadi Metro": {
+      "expectedM": 6800,
+      "note": "Drivable road route estimated on OpenStreetMap road network."
+    },
+    "AUTO||Eon Phase 2|Vanaj Corner, Kothrud": {
+      "expectedM": 20920,
+      "note": "Drivable road route estimated on OpenStreetMap road network."
+    },
+    "AUTO||Eon Phase 2|Anand Nagar, Kothrud": {
+      "expectedM": 20310,
+      "note": "Drivable road route estimated on OpenStreetMap road network."
+    },
+    "AUTO||Eon Phase 2|Deccan Gymkhana": {
+      "expectedM": 16140,
+      "note": "Drivable road route estimated on OpenStreetMap road network."
+    },
+    "AUTO||Common Zone Kharadi|Ramwadi Metro": {
+      "expectedM": 6620,
+      "note": "Drivable road route estimated on OpenStreetMap road network."
+    },
+    "AUTO||Common Zone Kharadi|Vanaj Corner, Kothrud": {
+      "expectedM": 20730,
+      "note": "Drivable road route estimated on OpenStreetMap road network."
+    },
+    "AUTO||Common Zone Kharadi|Anand Nagar, Kothrud": {
+      "expectedM": 20130,
+      "note": "Drivable road route estimated on OpenStreetMap road network."
+    },
+    "AUTO||Common Zone Kharadi|Deccan Gymkhana": {
+      "expectedM": 15950,
+      "note": "Drivable road route estimated on OpenStreetMap road network."
+    },
+    "AUTO||Ramwadi Metro|Vanaj Corner, Kothrud": {
+      "expectedM": 14114,
+      "note": "Drivable road route from Ramwadi Metro on OpenStreetMap road network."
+    },
+    "AUTO||Ramwadi Metro|Anand Nagar, Kothrud": {
+      "expectedM": 13506,
+      "note": "Drivable road route from Ramwadi Metro on OpenStreetMap road network."
+    },
+    "AUTO||Ramwadi Metro|Deccan Gymkhana": {
+      "expectedM": 9333,
+      "note": "Drivable road route from Ramwadi Metro on OpenStreetMap road network."
+    }
+  }
+}
