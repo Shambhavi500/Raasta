@@ -358,7 +358,7 @@ flowchart LR
     C1 --> C2 --> C3
 ```
 
-- **Minimal collection and zero tracking:** Raasta never requests GPS, camera, microphone, or phone-number verification (demo sign-in uses fixed local code `123456`).
+- **Minimal collection and zero tracking:** Raasta never requests GPS, camera, microphone, or SMS/OTP verification; profiles and salted 6-digit PIN hashes stay strictly on-device.
 - **Sensitive-category protection:** `HARASSMENT_CONCERN` and `ISOLATED_WAIT_AREA` mask exact stop names to the coarse corridor area (`area.label`) and never collect photos or coordinates.
 - **Explicit browser-storage notice:** Private incident documentation on `/assist` warns visibly that browser `localStorage` is unencrypted against physical access to an unlocked device, and provides one-click JSON export and deletion.
 - **Confirmed emergency actions:** `112` and `1091` actions require explicit two-step confirmation before opening the device dialer (`tel:`).
@@ -434,7 +434,7 @@ All checks below ran on the current workspace after OnePass integration:
 |---|---|---|
 | **ESLint** | `cd web && npm run lint` | **Passed** (`0` errors, `0` warnings) |
 | **TypeScript** | `cd web && npm run typecheck` | **Passed** (`tsc --noEmit` clean) |
-| **Unit & Parity tests** | `cd web && npm test` | **82 / 82 passed** (`parity.test.ts`: 42, `sosService.test.ts`: 8, `authStore.test.ts`: 7, `booking.test.ts`: 7, `customRoute.test.ts`: 6, `geometry.test.ts`: 4, `lifecycle.test.ts`: 4, `engine.test.ts`: 4) |
+| **Unit & Parity tests** | `cd web && npm test` | **83 / 83 passed** (`parity.test.ts`: 42, `sosService.test.ts`: 8, `authStore.test.ts`: 7, `booking.test.ts`: 7, `customRoute.test.ts`: 7, `geometry.test.ts`: 4, `lifecycle.test.ts`: 4, `engine.test.ts`: 4) |
 | **Production build** | `cd web && npm run build` | **Passed** (`dist/` + `dist/sw.js`) |
 | **Playwright E2E & Responsive** | `cd web && npx playwright test --project=chromium` | **31 / 31 passed** in Chromium (`v4-features`: 3, `responsive`: 11, `journey`: 2, `planner`: 7, `safety-platform`: 2, `safety-intelligence`: 2, `demos`: 2, `onepass`: 2; includes WCAG 2.1 AA checks) |
 | **Safety API** | `cd server && npm test` | **2 / 2** API tests passed |
