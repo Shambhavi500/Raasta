@@ -1,4 +1,4 @@
-import { Compass, HandHelping, Settings as SettingsIcon, Users } from 'lucide-react'
+import { Compass, HandHelping, Settings as SettingsIcon, ShieldCheck, Users } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   analyseJourney, applyStreetRanking, corridor, defaultPreferences, journeyOptions, plan, puneMinute,
@@ -23,6 +23,7 @@ import {
   syncPendingConcerns,
 } from './safety-platform/storageProvider'
 import type { PublicConcernReport } from './safety-platform/types'
+import { SafetyIntelligenceHub } from './safety-intelligence/SafetyIntelligenceHub'
 import { SettingsPage } from './SettingsPage'
 import { readSaved, writeSaved } from './ui'
 import './styles.css'
@@ -160,7 +161,7 @@ export default function App() {
       : `Raasta | ${({
         '/preferences': 'Travel preferences', '/checks': 'Checking routes', '/compare': 'Compare routes',
         '/details': 'Journey details', '/journey': 'Simulated journey', '/feedback': 'Journey complete',
-        '/reports': 'Your reports', '/search/from': 'Choose a starting point', '/search/to': 'Choose a destination',
+        '/reports': 'Your reports', '/safety': 'Safety Intelligence', '/search/from': 'Choose a starting point', '/search/to': 'Choose a destination',
         '/community': 'Community safety', '/community/report': 'Report concern',
         '/assist': 'Assist & trusted sharing', '/settings': 'Settings', '/insights': 'Raasta Insights',
       } as Record<string, string>)[page] ?? 'Journey planner'}`
@@ -448,7 +449,7 @@ export default function App() {
       if (snapshot) {
         content = <CompareRoutes input={input} snapshot={snapshot} selected={selectedIndex} mappedChoice={displayChoice}
           choose={choose} variant={variant} evidence={evidence} back={() => currentDemo ? navigate('/') : openPreferences()}
-          edit={openPreferences} details={() => navigate('/details')} demoBar={demoBar} simulateOfflineTiles={simulateOfflineTiles} />
+          edit={openPreferences} details={() => navigate('/details')} openSafety={() => navigate('/safety')} demoBar={demoBar} simulateOfflineTiles={simulateOfflineTiles} />
       }
       break
     case '/details':
@@ -495,6 +496,26 @@ export default function App() {
       content = <Reports log={feedback} back={() => navigate(reportReturn)} review={(id, status) =>
         writeFeedback({ ...feedback, reports: feedback.reports.map(report => report.id === id ? { ...report, status } : report) })} />
       break
+    case '/safety':
+      content = <SafetyIntelligenceHub
+        concerns={publicConcerns}
+        evidence={evidence}
+        simulateOfflineTiles={simulateOfflineTiles}
+        onUpdateConcerns={updatePublicConcerns}
+        onOpenRouteInPlanner={(originId, destinationId, departAt) => {
+          const nextInput = { originId, destinationId, departAt }
+          const nextPrefs = { ...preferences, safetyAware: true }
+          setInput(nextInput)
+          writeSaved('input', nextInput, true)
+          setStoredPreferences(nextPrefs)
+          writeSaved('preferences', nextPrefs)
+          clearPlan()
+          chooseVariant('safest')
+          navigate('/checks')
+        }}
+        onOpenInsights={() => navigate('/insights')}
+      />
+      break
     case '/community':
       content = <Community concerns={publicConcerns} onUpdate={updatePublicConcerns} onReport={() => navigate('/community/report')} onOpenInsights={() => navigate('/insights')} />
       break
@@ -535,7 +556,7 @@ export default function App() {
     default: content = <MissingPage home={() => navigate('/', true)} />
   }
 
-  const showBottomNav = signedIn && ['/', '/community', '/community/report', '/assist', '/settings', '/reports'].includes(page)
+  const showBottomNav = signedIn && ['/', '/safety', '/community', '/community/report', '/assist', '/settings', '/reports'].includes(page)
 
   return <div className="app" key="raasta">
     <a className="skip-link" href="#main-content">Skip to main content</a>
@@ -545,6 +566,10 @@ export default function App() {
         <button type="button" className="bottom-nav-item" aria-current={page === '/' || page === '/reports' ? 'page' : undefined} onClick={() => navigate('/')}>
           <Compass size={19} aria-hidden />
           <span>{t('nav.journey')}</span>
+        </button>
+        <button type="button" className="bottom-nav-item" aria-current={page === '/safety' ? 'page' : undefined} onClick={() => navigate('/safety')}>
+          <ShieldCheck size={19} aria-hidden />
+          <span>{t('nav.safety')}</span>
         </button>
         <button type="button" className="bottom-nav-item" aria-current={page.startsWith('/community') ? 'page' : undefined} onClick={() => navigate('/community')}>
           <Users size={19} aria-hidden />

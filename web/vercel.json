@@ -21,6 +21,6 @@
     }
   ],
   "rewrites": [
-    { "source": "/(welcome|preferences|checks|compare|details|journey|feedback|reports|community|community/report|assist|settings|insights|search/from|search/to)", "destination": "/index.html" }
+    { "source": "/(welcome|preferences|checks|compare|details|journey|feedback|reports|safety|community|community/report|assist|settings|insights|search/from|search/to)", "destination": "/index.html" }
   ]
 }

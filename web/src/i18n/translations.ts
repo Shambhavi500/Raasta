@@ -8,6 +8,7 @@ export const languageNames: Record<Language, string> = {
 
 const en = {
   'nav.journey': 'Journey',
+  'nav.safety': 'Safety',
   'nav.community': 'Community',
   'nav.assist': 'Assist',
   'nav.settings': 'Settings',
@@ -91,6 +92,7 @@ type TranslationKey = keyof typeof en
 
 const mr: Record<TranslationKey, string> = {
   'nav.journey': 'प्रवास',
+  'nav.safety': 'सुरक्षा',
   'nav.community': 'समुदाय',
   'nav.assist': 'मदत',
   'nav.settings': 'सेटिंग्ज',
@@ -172,6 +174,7 @@ const mr: Record<TranslationKey, string> = {
 
 const hi: Record<TranslationKey, string> = {
   'nav.journey': 'यात्रा',
+  'nav.safety': 'सुरक्षा',
   'nav.community': 'समुदाय',
   'nav.assist': 'सहायता',
   'nav.settings': 'सेटिंग्स',
