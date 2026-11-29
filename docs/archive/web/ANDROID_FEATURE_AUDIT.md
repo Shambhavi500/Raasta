@@ -1,0 +1,20 @@
+# Android feature audit
+
+The Android reference is the Jetpack Compose application at baseline commit `dd24dec`. The audit covered the navigation graph, Compose screens and theme, planner and recovery models, local stores, OSMDroid integration, street graph, asset builders, unit tests, repository captures and the 69-second demo reel. The [design system](DESIGN_SYSTEM.md) lists the extracted tokens. [Android references](screenshots/android-reference/README.md) identify the source for each capture.
+
+| Passenger step | Android implementation | Findings relevant to the browser |
+| --- | --- | --- |
+| Welcome and sign-in | `LoginScreen`, `DemoAuth`, `DemoSessionStore` | Local six-digit demo code `123456`. Android validates a ten-digit Indian mobile-format entry, retains the typed value in DataStore and masks it in the account menu. Demo entry requires no network. |
+| Home and search | `HomeScreen`, `SearchScreen`, `PlaceIndex` | Map-led trip sheet. Origins are World Trade Center and EON IT Park Phase 2. Destinations are Vanaj Corner, Anand Nagar and Deccan Gymkhana. Search filters these fixed sets. Ramwadi is the metro transfer. |
+| Travel preferences | `PreferencesScreen`, `PreferencesStore`, `Ranking` | Time, cost, convenience and accessibility goals can be combined. An empty selection uses balanced ranking. The avoid-long-walks flag increases the walking penalty. Step-free access is unknown. |
+| Checks and comparison | `RouteCheckScreen`, `CompareRoutesScreen`, `DataChecks`, `Tradeoffs` | Labels distinguish sourced inputs, estimates, unknown state and outdated snapshots. Deterministic route cards use fare, duration, waiting, walking, transfers, confidence and rider trade-offs. The UI excludes routes with over 90 minutes of waiting. |
+| Journey details | `JourneyDetailsScreen`, `JourneyMap`, `RouteShapes`, `RaastaMap` | Leg-by-leg timing, fare, modes, route provenance and cautions. Current Android renders standard OSM MAPNIK tiles with route overlays. The historical screenshots and video use dark map imagery. Street-graph routes cover eligible edges, public OSRM is optional, and remaining geometry can use schematic connectors. |
+| Street comparison | `StreetGraph`, `SafeRouter`, `SafetyModel`, `NightActivity`, `JourneySafety` | The bundled graph supplies road access, one-way flags, mapped places, cameras and opening-hour assumptions. Only eligible walking and auto legs get alternatives. Alternative walking paths preserve timetabled bus connections. The Android demo's synthetic crime zones are an optional map layer after the scoring fix. |
+| Simulated journey | `JourneyScreen`, `TripViewModel` | Ticker advances along the planned legs. The passenger can pause, change demo speed, skip and confirm bus boarding. The blue map marker is a simulated position. System back opens End journey confirmation. |
+| Disruption and recovery | `TripViewModel.recover`, `JourneyPlanner.recoveryJourneys`, `Ranking.recover` | Four problem types. Before Ramwadi, recovery uses a named point or a supported stop within 800 m. At the transfer, it compares a later train and an auto if service permits. It excludes a failed bus departure and includes previously paid fares in comparison with the original trip. |
+| Help | `SosSheet`, `SafeStops` | User-initiated dialer intents, Android sharing and selectable nearby mapped places. Location is inferred from the simulation. |
+| Arrival and reports | `FeedbackScreen`, `ReportsScreen`, `ReportStore` | Optional rating and route-condition reports. Reports start unverified. Local verification creates planner evidence. Records remain in local DataStore. |
+
+`corridor.json` contains the community timetable snapshots, secondary metro service assumptions, fares and data provenance. The street graph is RSG2 binary derived from OpenStreetMap. The builders in `tools/corridor` and `tools/safety` were inspected; the checked-in snapshots are the demo inputs.
+
+The [bug register](BUG_REGISTER.md) records the fixes, reproduction evidence and verification scope. Sparse timetable coverage, map tile availability, missing step-free data and lack of live service telemetry remain input limitations.
