@@ -1,4 +1,4 @@
-import { Pencil, Route, TriangleAlert } from 'lucide-react'
+import { Pencil, Route, Ticket, TriangleAlert } from 'lucide-react'
 import { Button, distanceLabel } from '../ui'
 import type { CustomRouteAssessment } from './customRouteTypes'
 
@@ -7,9 +7,10 @@ export interface CustomRouteCardProps {
   selected?: boolean
   onSelect: () => void
   onEdit: () => void
+  onBook?: () => void
 }
 
-export function CustomRouteCard({ route, selected = false, onSelect, onEdit }: CustomRouteCardProps) {
+export function CustomRouteCard({ route, selected = false, onSelect, onEdit, onBook }: CustomRouteCardProps) {
   const { safetySummary } = route
   const concernText = safetySummary.avgConcernScore !== null
     ? `${safetySummary.avgConcernScore}/100 (max ${safetySummary.maxConcernScore})`
@@ -42,10 +43,12 @@ export function CustomRouteCard({ route, selected = false, onSelect, onEdit }: C
           <span className="route-price">
             <strong>
               {route.estimatedDurationMin !== null
-                ? `${route.estimatedDurationMin} min (walk est.)`
+                ? `${route.estimatedDurationMin} min (${route.transportMode.toLowerCase()})`
                 : 'Duration unverified'}
             </strong>
-            <span className="muted">No fare estimate</span>
+            <span className="muted">
+              {route.estimatedFare !== null ? `₹${route.estimatedFare}` : 'No fare estimate'}
+            </span>
           </span>
         </div>
 
@@ -92,6 +95,12 @@ export function CustomRouteCard({ route, selected = false, onSelect, onEdit }: C
           >
             Compare
           </Button>
+          {onBook && (
+            <Button variant="outline" onClick={onBook}>
+              <Ticket size={15} aria-hidden />
+              Book Entire Journey
+            </Button>
+          )}
         </div>
       </div>
     </article>

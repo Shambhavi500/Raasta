@@ -56,6 +56,7 @@ Raasta is a cross-platform multimodal journey planner and civic accountability p
 2. **Simulate and recover mid-journey:** Runs an honest trip simulation that asks the commuter to confirm bus boarding (because no live vehicle feed exists) and replans remaining legs immediately when a bus fails to arrive or a Metro connection is missed.
 3. **Report, protect, and resolve:** Lets commuters log coarse-area infrastructure or safety concerns, share selective trip summaries with expiring tokens, keep personal incident notes strictly on-device, and track municipal or facility resolution in Raasta Insights.
 4. **Explore Urban Safety Intelligence (`/safety`):** Inspects an 8-layer Leaflet safety map over `501` OSM corridor sectors and `731` mapped emergency/support POIs, checks area-level day vs. night context with explainable 6-factor scoring and confidence scores, compares **Fastest**, **Lower Observed Concern**, and **Balanced** routes, and surfaces NCRB/data.gov.in granularity limits honestly without fabricating street-level crime or streetlight counts.
+5. **Book and travel with Raasta OnePass (`/book`, `/pass`):** Prepares unified demonstration tickets and simulated ride reservations directly from any selected route (`Bus + Metro`, `Auto + Metro`, `Direct Auto`), binds passenger details from the local profile, persists a consolidated **Raasta OnePass** with synthetic QR references (`DEMO — NOT VALID FOR TRAVEL`), tracks leg states (`Demo Confirmed` → `Active` → `Used`) during active journeys, and proposes intelligent disruption rebooking that retains unaffected legs and preserves prior incurred fares.
 5. **PIN Onboarding, Enhanced & Silent SOS, and Custom Route Drawing (V4):** Supports full user onboarding with salted 6-digit PIN login (`PBKDF2` / `SHA-256`, 5-attempt throttling), trusted family contacts & Settings profile management alongside an explicit Judge Demo Mode; an enhanced SOS & no-speech **Silent SOS — I cannot speak** workflow using consent-based Browser Geolocation and verified helplines (`112`, `1091`, `108`); and a 6th **Draw My Own Route** interactive Leaflet waypoint editor assessed with `shared/safetyCore.mjs`.
 
 <p align="center">
@@ -126,6 +127,24 @@ Every screen below is captured directly from the running Raasta V3 production Vi
 <p align="center">
   <sub>Mobile web (`390 x 844`) preserves single-handed bottom sheets, four-tab passenger navigation (`Journey`, `Community`, `Assist`, `Settings`), and Devanagari (`मराठी` / `हिन्दी`) rendering without horizontal overflow. Native Android Compose reference captures live in <a href="docs/screenshots/android/reference/README.md">docs/screenshots/android/</a>, alongside a short demonstration reel in <a href="video/raasta_reel.mp4">video/raasta_reel.mp4</a>.</sub>
 </p>
+
+### Raasta OnePass — Unified Multimodal Booking (Demo)
+
+Selecting **Book Entire Journey** on any route recommendation dynamically inspects each transport leg (`WALK` excluded from ticketing, `BUS` via PMPML, `METRO` via Pune Metro, and `AUTO` via Uber Auto, Ola Auto, or Local auto-rickshaw), prepares a single checkout summary using the local registered passenger profile, and generates a persistent local **Raasta OnePass** (`Plan → Select → Book → Board → Travel → Arrive`).
+
+<p align="center">
+  <img src="docs/screenshots/onepass/01-booking-summary-mobile.png" alt="Raasta OnePass Unified Booking Summary showing registered passenger, 2 tickets, ₹35 estimated fare, ₹0 demo charge, and Confirm Demo Booking button" width="210">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/onepass/02-journey-pass-mobile.png" alt="Raasta OnePass consolidated pass with Journey Reference ID, passenger name, combined fare, and next transport leg" width="210">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/onepass/02b-journey-pass-ticket-mobile.png" alt="Raasta OnePass Bus 235 demonstration ticket card with DEMO NOT VALID FOR TRAVEL banner and synthetic QR code" width="210">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/onepass/03-disruption-rebooking-mobile.png" alt="Raasta OnePass missed-bus intelligent rebooking proposal retaining Pune Metro, marking Bus 235 for cancellation, preserving ₹35 prior incurred fare, and calculating +₹111 additional cost" width="210">
+</p>
+
+- **Dynamic per-route orchestration (`web/src/booking/`):** `Bus + Metro` prepares two demonstration tickets + boarding/transfer steps; `Auto + Metro` prepares a simulated ride reservation (labelled simulated pickup time) + Pune Metro ticket; `Direct Auto` lets the commuter switch between Uber Auto, Ola Auto, or Local auto-rickshaw using Raasta's meter estimate; manually drawn Custom Routes with unknown services are assessed without inventing tickets or fares.
+- **Intelligent disruption rebooking:** When a bus fails to arrive or a Metro connection is missed mid-journey, OnePass identifies affected unused bookings (`REBOOKING_REQUIRED`), retains unaffected bookings where applicable (such as an existing Pune Metro leg when switching from `Bus + Metro` to `Auto + Metro`), preserves `previouslyIncurredFare`, computes `estimatedAdditionalCost`, and requests explicit user confirmation before issuing a revised pass (`Rev 2`).
+- **Explicit demo & integration boundaries:** Every ticket displays **DEMO — NOT VALID FOR TRAVEL** and uses a synthetic QR reference (`RAASTA-DEMO|...|NOT-VALID-FOR-TRAVEL`). Provider adapters explicitly separate `SIMULATED_BOOKING`, `EXTERNAL_HANDOFF` (opening an external app does not confirm a booking), and `REAL_CONFIRMED` (unavailable without authorized operator APIs). No real payments, live vehicle availability, driver details, or official transit partnerships are claimed.
 
 ## How Raasta works
 
@@ -291,6 +310,7 @@ flowchart TB
 | Layer | Technology | Main Locations |
 |---|---|---|
 | **Web frontend** | React `19.3.1`, TypeScript `6.0.3`, Vite `8.4.0`, Leaflet `1.9.4`, Lucide icons, Roboto Variable | [`web/src/App.tsx`](web/src/App.tsx), [`web/src/Planner.tsx`](web/src/Planner.tsx), [`web/src/Routes.tsx`](web/src/Routes.tsx), [`web/src/ActiveJourney.tsx`](web/src/ActiveJourney.tsx), [`web/src/LeafletMap.tsx`](web/src/LeafletMap.tsx) |
+| **Raasta OnePass** | Multimodal booking orchestration, provider adapters, local persistence, synthetic QR tickets, & disruption rebooking | [`web/src/booking/bookingEngine.ts`](web/src/booking/bookingEngine.ts), [`web/src/booking/providers.ts`](web/src/booking/providers.ts), [`web/src/booking/BookingSummary.tsx`](web/src/booking/BookingSummary.tsx), [`web/src/booking/JourneyPass.tsx`](web/src/booking/JourneyPass.tsx) |
 | **SafeRoute & i18n** | Consensual concern lifecycle, Assist isolation, Raasta Insights, `en`/`mr`/`hi` dictionary | [`web/src/safety-platform/`](web/src/safety-platform/lifecycle.ts), [`web/src/Community.tsx`](web/src/Community.tsx), [`web/src/Assist.tsx`](web/src/Assist.tsx), [`web/src/Insights.tsx`](web/src/Insights.tsx), [`web/src/i18n/translations.ts`](web/src/i18n/translations.ts) |
 | **Safety Intelligence** | 8-layer geospatial map, explainable 6-factor scoring, 3-way safe route comparison | [`shared/safetyCore.mjs`](shared/safetyCore.mjs), [`web/src/safety-intelligence/`](web/src/safety-intelligence/SafetyIntelligenceHub.tsx), [`web/src/data/safety/`](web/src/data/safety/safety_segments.json) |
 | **Safety API server** | Optional Node.js HTTP API (rate limiting, TTL cache, viewport map, AI NLP extraction) | [`server/index.mjs`](server/index.mjs), [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md) |
@@ -408,17 +428,17 @@ Every V4 screen below was captured directly from the running production Vite bui
 
 ### Testing and verification
 
-All checks below ran on the current workspace after V4 integration:
+All checks below ran on the current workspace after OnePass integration:
 
 | Check | Command | Verified Result |
 |---|---|---|
 | **ESLint** | `cd web && npm run lint` | **Passed** (`0` errors, `0` warnings) |
 | **TypeScript** | `cd web && npm run typecheck` | **Passed** (`tsc --noEmit` clean) |
-| **Unit & Parity tests** | `cd web && npm test` | **75 / 75 passed** (`parity.test.ts`: 42, `sosService.test.ts`: 8, `authStore.test.ts`: 7, `customRoute.test.ts`: 6, `geometry.test.ts`: 4, `lifecycle.test.ts`: 4, `engine.test.ts`: 4) |
+| **Unit & Parity tests** | `cd web && npm test` | **82 / 82 passed** (`parity.test.ts`: 42, `sosService.test.ts`: 8, `authStore.test.ts`: 7, `booking.test.ts`: 7, `customRoute.test.ts`: 6, `geometry.test.ts`: 4, `lifecycle.test.ts`: 4, `engine.test.ts`: 4) |
 | **Production build** | `cd web && npm run build` | **Passed** (`dist/` + `dist/sw.js`) |
-| **Playwright E2E & Responsive** | `cd web && npx playwright test ... --project=chromium` | **29 / 29 passed** in Chromium (`v4-features`: 3, `responsive`: 11, `journey`: 2, `planner`: 7, `safety-platform`: 2, `safety-intelligence`: 2, `demos`: 2; includes WCAG 2.1 AA checks) |
+| **Playwright E2E & Responsive** | `cd web && npx playwright test --project=chromium` | **31 / 31 passed** in Chromium (`v4-features`: 3, `responsive`: 11, `journey`: 2, `planner`: 7, `safety-platform`: 2, `safety-intelligence`: 2, `demos`: 2, `onepass`: 2; includes WCAG 2.1 AA checks) |
 | **Safety API** | `cd server && npm test` | **2 / 2** API tests passed |
-| **Accessibility** | `@axe-core/playwright` (`planner.spec.ts`, `v4-features.spec.ts`, `safety-intelligence.spec.ts`) | **0 violations** (WCAG 2.0/2.1 A and AA) |
+| **Accessibility** | `@axe-core/playwright` (`planner.spec.ts`, `v4-features.spec.ts`, `safety-intelligence.spec.ts`, `onepass.spec.ts`) | **0 violations** (WCAG 2.0/2.1 A and AA) |
 
 <details>
 <summary><b>Reference: Project layout, Vercel deployment, Android build, and optional Supabase</b></summary>
@@ -431,6 +451,7 @@ Raasta/
 ├── .gitignore
 ├── web/                              React 19 + TypeScript + Vite + Leaflet V3 web platform
 │   ├── src/
+│   │   ├── booking/                  Raasta OnePass booking engine, providers, storage, summary, & Journey Pass
 │   │   ├── engine/                   Deterministic planner, ranker, recovery, RSG2 Web Worker
 │   │   ├── safety-intelligence/      8-layer safety map, route comparison, & Safety Intelligence hub
 │   │   ├── safety-platform/          Community report lifecycle, storage provider, types

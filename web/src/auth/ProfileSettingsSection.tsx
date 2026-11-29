@@ -183,8 +183,8 @@ export function ProfileSettingsSection({
           <h2 id="account-profile-heading" className="inline-icon-title">
             <UserRound size={18} aria-hidden /> Account & profile
           </h2>
-          <span className={`tag ${account.isDemoAccount ? 'report-unverified' : 'report-verified'}`}>
-            {account.isDemoAccount ? 'Judge Demo Account' : 'Registered Device Account'}
+          <span className="tag report-verified">
+            {account.isDemoAccount ? 'Local Profile' : 'Registered Device Account'}
           </span>
         </div>
 
@@ -261,6 +261,21 @@ export function ProfileSettingsSection({
               type="checkbox"
               checked={account.emergencyConsent}
               onChange={event => handleToggleEmergencyConsent(event.target.checked)}
+            />
+          </label>
+
+          <label className="preference-switch">
+            <span>
+              <strong>Automatic demo booking (10s countdown)</strong>
+              <span className="muted">Simulation only — automatically prepare demo OnePass tickets after a 10-second countdown on the second prompt. Never authorizes real payments.</span>
+            </span>
+            <input
+              type="checkbox"
+              checked={Boolean(account.autoDemoBookingEnabled)}
+              onChange={event => {
+                const result = updateAccountProfile(account.id, { autoDemoBookingEnabled: event.target.checked })
+                if (result.ok) onAccountUpdated(result.account)
+              }}
             />
           </label>
         </div>

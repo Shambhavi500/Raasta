@@ -14,6 +14,7 @@ export interface UserAccount {
   trustedContacts: TrustedContact[]
   emergencyConsent: boolean
   locationSharingEnabled: boolean
+  autoDemoBookingEnabled?: boolean
   isDemoAccount: boolean
   /** Device-local salted PBKDF2/SHA-256 PIN hash; never stores raw PIN. */
   pinSalt: string
@@ -46,4 +47,5 @@ export interface RegistrationInput {
   confirmPin: string
   emergencyConsent: boolean
   locationSharingEnabled?: boolean
+  autoDemoBookingEnabled?: boolean
 }

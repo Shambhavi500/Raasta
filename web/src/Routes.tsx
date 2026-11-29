@@ -1,5 +1,8 @@
-import { BusFront, CarTaxiFront, Check, ChevronRight, CircleCheck, CircleHelp, Footprints, Minus, Plus, Route, TrainFront, TriangleAlert } from 'lucide-react'
+import { BusFront, CarTaxiFront, Check, ChevronRight, CircleCheck, CircleHelp, Eye, Footprints, Minus, Play, Plus, Route, Ticket, TrainFront, TriangleAlert } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
+import { BookingAssistant } from './booking/BookingAssistant'
+import type { AutoProviderId, BookingDraft, OnePassJourneyPass } from './booking/types'
+import { segmentsToMapPaths } from './custom-route/customRouteAssess'
 import { CustomRouteCard } from './custom-route/CustomRouteCard'
 import type { CustomRouteAssessment } from './custom-route/customRouteTypes'
 import {
@@ -111,10 +114,11 @@ function primaryReason(choice: RouteChoice, journey: Journey, recommended?: bool
 }
 
 export function RouteCard({
-  choice, reference, evidence, variant, recommended, selected, onSelect, note,
+  choice, reference, evidence, variant, recommended, selected, onSelect, onViewRoute, onBook, onStartRoute, note,
 }: {
   choice: RouteChoice; reference?: RouteChoice; evidence: Evidence[]; variant: RouteVariant
-  recommended?: boolean; selected?: boolean; onSelect: () => void; note?: ReactNode
+  recommended?: boolean; selected?: boolean; onSelect: () => void
+  onViewRoute?: () => void; onBook?: () => void; onStartRoute?: () => void; note?: ReactNode
 }) {
   const { journey, shapes, exposure } = deriveRoute(choice, variant)
   const other = reference ? deriveRoute(reference, variant) : undefined
@@ -148,6 +152,25 @@ export function RouteCard({
         <TradeOffs journey={journey} reference={other?.journey} evidence={evidence} exposure={exposure} otherExposure={other?.exposure} />
       </div>
     </details>
+    {(onViewRoute || onBook || onStartRoute) && (
+      <div className="onepass-route-actions">
+        {onViewRoute && (
+          <Button variant="outline" onClick={onViewRoute}>
+            <Eye size={15} aria-hidden /> View Route
+          </Button>
+        )}
+        {onBook && (
+          <Button variant={selected ? 'primary' : 'outline'} onClick={onBook}>
+            <Ticket size={15} aria-hidden /> Book Entire Journey
+          </Button>
+        )}
+        {onStartRoute && (
+          <Button variant="outline" onClick={onStartRoute}>
+            <Play size={15} aria-hidden /> Start Journey
+          </Button>
+        )}
+      </div>
+    )}
   </article>
 }
 
@@ -205,7 +228,8 @@ export function RouteChecks({
 
 export function CompareRoutes({
   input, snapshot, selected, mappedChoice, choose, variant, evidence, back, edit, details, openSafety, demoBar, simulateOfflineTiles = false,
-  customRoute, customSelected = false, onSelectCustom, onDrawCustomRoute,
+  customRoute, customSelected = false, onSelectCustom, onDrawCustomRoute, onViewRoute, onBookRoute, onStartRoute, onBookCustomRoute,
+  activeBookingDraft, activePass, autoDemoBookingEnabled = false, onToggleAutoDemoBooking, onSelectDraftAutoProvider, onConfirmAssistantBooking, onViewPass,
 }: {
   input: TripInput; snapshot: PlanSnapshot; selected: number; choose: (index: number) => void
   mappedChoice?: RouteChoice
@@ -215,6 +239,17 @@ export function CompareRoutes({
   customSelected?: boolean
   onSelectCustom?: () => void
   onDrawCustomRoute?: () => void
+  onViewRoute?: (index: number) => void
+  onBookRoute?: (index: number) => void
+  onStartRoute?: (index: number) => void
+  onBookCustomRoute?: () => void
+  activeBookingDraft?: BookingDraft | null
+  activePass?: OnePassJourneyPass | null
+  autoDemoBookingEnabled?: boolean
+  onToggleAutoDemoBooking?: (enabled: boolean) => void
+  onSelectDraftAutoProvider?: (provider: AutoProviderId) => void
+  onConfirmAssistantBooking?: (draft: BookingDraft) => void
+  onViewPass?: () => void
 }) {
   const activeChoice = mappedChoice ?? snapshot.options[selected] ?? snapshot.options[0]
   const route = deriveRoute(activeChoice, variant)
@@ -227,17 +262,17 @@ export function CompareRoutes({
   const originPlace = corridor.origins.find(o => o.id === input.originId)
   const destinationPlace = corridor.destinations.find(d => d.id === input.destinationId)
   const selectedPaths = customSelected && customRoute
-    ? customRoute.segments.map(seg => ({
-        points: seg.points,
-        mode: 'WALK',
-        approximate: !seg.snapped,
-        classification: seg.snapped ? 'NETWORK_RECONSTRUCTED' as const : 'APPROXIMATE' as const,
-      }))
+    ? segmentsToMapPaths(customRoute.segments)
     : mapPaths(route.journey, route.shapes)
+  const displayedWaypoints = customRoute
+    ? (customRoute.snappedWaypoints?.length === customRoute.waypoints.length
+        ? customRoute.snappedWaypoints
+        : customRoute.waypoints)
+    : []
   const mapPins = customSelected && customRoute && originPlace && destinationPlace
     ? [
         { point: { lat: originPlace.lat, lon: originPlace.lon }, label: originPlace.name, kind: 'origin' as const },
-        ...customRoute.waypoints.map((wp, idx) => ({ point: wp, label: `Waypoint ${idx + 1}`, kind: 'waypoint' as const })),
+        ...displayedWaypoints.map((wp, idx) => ({ point: wp, label: `Waypoint ${idx + 1}`, kind: 'waypoint' as const, badge: idx + 1 })),
         { point: { lat: destinationPlace.lat, lon: destinationPlace.lon }, label: destinationPlace.name, kind: 'destination' as const },
       ]
     : journeyMapPins(route.journey)
@@ -255,10 +290,26 @@ export function CompareRoutes({
       <TripLabel input={input} departure={snapshot.departure} />
       <div className="inline-between"><PreferencesSummary preferences={snapshot.preferences} /><Button variant="text" onClick={edit}>Change</Button></div>
     </div>
+    {!customSelected && activeBookingDraft && onConfirmAssistantBooking && onViewPass && onSelectDraftAutoProvider && onToggleAutoDemoBooking && (
+      <BookingAssistant
+        key={activeBookingDraft.idempotencyKey}
+        draft={activeBookingDraft}
+        existingPass={activePass}
+        autoDemoBookingEnabled={autoDemoBookingEnabled}
+        onToggleAutoDemoBooking={onToggleAutoDemoBooking}
+        onSelectAutoProvider={onSelectDraftAutoProvider}
+        onConfirmBooking={onConfirmAssistantBooking}
+        onViewPass={onViewPass}
+        onOpenFullSummary={() => onBookRoute?.(selected)}
+      />
+    )}
     {snapshot.options.map((option, index) => <div key={index}>
       {index === 1 && <h2 className="alternate-heading">Other routes</h2>}
       <RouteCard choice={option} reference={snapshot.options[index === 0 ? 1 : 0]} evidence={evidence}
-        variant={variant} recommended={index === 0} selected={!customSelected && index === selected} onSelect={() => choose(index)} />
+        variant={variant} recommended={index === 0} selected={!customSelected && index === selected} onSelect={() => choose(index)}
+        onViewRoute={onViewRoute ? () => onViewRoute(index) : undefined}
+        onBook={onBookRoute ? () => onBookRoute(index) : undefined}
+        onStartRoute={onStartRoute ? () => onStartRoute(index) : undefined} />
     </div>)}
     {onDrawCustomRoute && (
       <section className="stage-stack compact" aria-label="Custom route drawing option">
@@ -269,6 +320,7 @@ export function CompareRoutes({
             selected={customSelected}
             onSelect={() => onSelectCustom?.()}
             onEdit={onDrawCustomRoute}
+            onBook={onBookCustomRoute}
           />
         ) : (
           <article className="route-card stage-stack compact">
@@ -297,10 +349,10 @@ export function CompareRoutes({
 }
 
 export function JourneyDetails({
-  choice, reference, variant, update, evidence, safetyAware, back, start, demoBar, simulateOfflineTiles = false,
+  choice, reference, variant, update, evidence, safetyAware, back, start, onBook, demoBar, simulateOfflineTiles = false,
 }: {
   choice: RouteChoice; reference?: RouteChoice; variant: RouteVariant; update: (variant: RouteVariant) => void
-  evidence: Evidence[]; safetyAware: boolean; back: () => void; start: () => void
+  evidence: Evidence[]; safetyAware: boolean; back: () => void; start: () => void; onBook?: () => void
   demoBar?: ReactNode; simulateOfflineTiles?: boolean
 }) {
   const { journey, shapes, exposure } = deriveRoute(choice, variant)
@@ -313,6 +365,11 @@ export function JourneyDetails({
     {demoBar}
     <div><h1>{routeLabel(journey)}</h1><p className="muted">Leave {formatClock(journey.departMin)} · arrive {formatClock(journey.arriveMin)}</p></div>
     <dl className="metric-row"><div><dt>Travel time</dt><dd>{journey.totalMin} min</dd></div><div><dt>Estimated fare</dt><dd>₹{journey.fare}</dd></div><div><dt>Changes</dt><dd>{journey.transfers}</dd></div></dl>
+    {onBook && (
+      <Button variant="outline" onClick={onBook}>
+        <Ticket size={17} aria-hidden /> Book Entire Journey
+      </Button>
+    )}
     <Cautions journey={journey} />
     {safetyAware && <section className="stage-stack compact street-card">
       <h2>Streets for walks and auto rides</h2>

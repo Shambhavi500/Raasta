@@ -4,10 +4,23 @@ export async function blockTiles(context: BrowserContext) {
   await context.route('https://tile.openstreetmap.org/**', route => route.abort('internetdisconnected'))
 }
 
-export async function signIn(page: Page) {
+export async function signIn(page: Page, options?: { autoDemoBooking?: boolean }) {
   await page.goto('/')
-  await page.getByLabel('Demo code').fill('123456')
-  await page.getByRole('button', { name: 'Verify and continue' }).click()
+  const createTab = page.getByRole('tab', { name: 'Create Account' })
+  if (await createTab.isVisible().catch(() => false)) {
+    await createTab.click()
+    await page.getByLabel('Full name').fill('Priya Deshmukh')
+    await page.getByLabel('Personal mobile number').fill('9876543210')
+    await page.getByLabel('Trusted contact name').fill('Sunita Deshmukh')
+    await page.getByLabel('Trusted contact mobile').fill('9822011223')
+    await page.getByLabel('6-digit security PIN', { exact: true }).fill('246810')
+    await page.getByLabel('Confirm security PIN').fill('246810')
+    await page.getByLabel(/consent to save and use my emergency contact/i).check()
+    if (options?.autoDemoBooking) {
+      await page.getByLabel(/Enable 10-second automatic demo booking/i).check()
+    }
+    await page.getByRole('button', { name: 'Create account & continue' }).click()
+  }
   await expect(page.getByRole('heading', { name: 'Plan a journey' })).toBeVisible()
 }
 

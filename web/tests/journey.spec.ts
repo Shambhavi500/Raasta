@@ -90,7 +90,7 @@ test('recovers from a missed connection and persists feedback and report states'
   await page.getByRole('button', { name: 'Account', exact: true }).click()
   await page.getByRole('button', { name: 'Reset demo', exact: true }).click()
   await page.getByRole('dialog', { name: 'Reset demo?' }).getByRole('button', { name: 'Reset demo', exact: true }).click()
-  await expect(page.getByLabel('Demo code')).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Create Account' })).toBeVisible()
   await signIn(page)
   await page.goto('/reports')
   await expect(page.getByText(/No reports yet/)).toBeVisible()

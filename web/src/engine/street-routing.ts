@@ -115,6 +115,67 @@ function retime(legs: Leg[], pairs: (RoutePair | null)[], useDetour: boolean[]):
   return result
 }
 
+function pushDedupPoint(target: LatLon[], pt: LatLon) {
+  const prev = target.at(-1)
+  if (prev && Math.abs(prev.lat - pt.lat) < 1e-6 && Math.abs(prev.lon - pt.lon) < 1e-6) return
+  target.push({ lat: pt.lat, lon: pt.lon })
+}
+
+function polylineLengthM(points: LatLon[]): number {
+  let total = 0
+  for (let i = 1; i < points.length; i++) {
+    total += distanceM(points[i - 1], points[i])
+  }
+  return total
+}
+
+function buildConnectedStreetSegment(
+  graph: StreetGraph,
+  path: StreetPath,
+  from: LatLon,
+  to: LatLon,
+  includeFromCurb: boolean,
+  includeToCurb: boolean,
+  hour: number,
+  mode: TravelMode,
+): StreetRoute {
+  const points: LatLon[] = []
+  if (includeFromCurb && distanceM(from, graph.nodes[path.nodes[0]]) > 8) {
+    pushDedupPoint(points, from)
+  }
+  pushDedupPoint(points, graph.nodes[path.nodes[0]])
+  const exposure = totals()
+  let run = 0
+  function finishGap() {
+    if (run >= 150) exposure.darkM += run
+    exposure.longestGapM = Math.max(exposure.longestGapM, run)
+    run = 0
+  }
+  for (const [i, edge] of path.streets.entries()) {
+    const street = graph.streets[edge]
+    const fromNode = path.nodes[i]
+    const via = fromNode === street.a ? street.via : [...street.via].reverse()
+    for (const pt of via) pushDedupPoint(points, pt)
+    pushDedupPoint(points, graph.nodes[path.nodes[i + 1]])
+    const length = street.lengthM
+    const crowd = streetActivity(street, hour)
+    exposure.lengthM += length
+    exposure.riskM += length * streetRisk(crowd, oversight(street), hour)
+    if (crowd >= 0.5) exposure.busyM += length
+    exposure.openPlaces += street.openByHour[hour]
+    exposure.helpPoints += street.lateHelp
+    exposure.cameras += street.cameras
+    if (quiet(street, hour)) run += length
+    else finishGap()
+  }
+  finishGap()
+  exposure.riskM += exposure.darkM * (mode === 'WALK' ? 0.5 : 0.25)
+  if (includeToCurb && distanceM(graph.nodes[path.nodes[path.nodes.length - 1]], to) > 8) {
+    pushDedupPoint(points, to)
+  }
+  return { points, lengthM: polylineLengthM(points), exposure }
+}
+
 export class StreetRouting {
   private readonly cache = new Map<string, RoutePair | null>()
   private readonly activityByHour = new Map<number, ActivityHeatSpot[]>()
@@ -234,51 +295,111 @@ export class StreetRouting {
     return spots
   }
 
-  snapCustomPath(waypoints: LatLon[], minute: number): CustomPathResult {
+  snapCustomPath(
+    waypoints: LatLon[],
+    minute: number,
+    mode: TravelMode = 'WALK',
+    anchorLastToPoint = true,
+  ): CustomPathResult {
     const hour = Math.floor(minuteOfDay(minute) / 60)
     const segments: CustomPathResult['segments'] = []
     const allPoints: LatLon[] = []
+    const snappedWaypoints: LatLon[] = waypoints.length ? [{ ...waypoints[0] }] : []
     let totalDistanceM = 0
     let snappedSegmentCount = 0
     const agg = totals()
+    let prevNode: number | undefined
+    let prevAnchor: LatLon | undefined = waypoints[0]
 
     for (let i = 0; i < waypoints.length - 1; i++) {
-      const from = waypoints[i]
-      const to = waypoints[i + 1]
-      const a = this.graph.nearestNode(from, 'WALK')
-      const b = this.graph.nearestNode(to, 'WALK')
+      const rawFrom = prevAnchor ?? waypoints[i]
+      const rawTo = waypoints[i + 1]
+      const fromCandidates = prevNode !== undefined
+        ? [prevNode]
+        : this.graph.nearestNodes(rawFrom, mode, 600, 4)
+      const toCandidates = this.graph.nearestNodes(rawTo, mode, 600, 4)
 
-      let segPoints: LatLon[] = [from, to]
-      let segLength = distanceM(from, to)
+      let segPoints: LatLon[] = [rawFrom, rawTo]
+      let segLength = distanceM(rawFrom, rawTo)
       let snapped = false
+      let matchedA: number | undefined
+      let matchedB: number | undefined
+      let matchedPath: StreetPath | null = null
 
-      if (a !== undefined && b !== undefined) {
-        if (a === b) {
-          snapped = true
-        } else {
-          const streetPath = route(this.graph, a, b, 'WALK', street => street.lengthM)
-          if (streetPath) {
-            const built = buildStreetRoute(this.graph, streetPath, from, to, hour, 'WALK')
-            segPoints = built.points
-            segLength = built.lengthM
+      for (const a of fromCandidates) {
+        for (const b of toCandidates) {
+          if (a === b) {
+            matchedA = a
+            matchedB = b
             snapped = true
-            accumulate(agg, built.exposure)
+            break
+          }
+          const streetPath = route(this.graph, a, b, mode, street => street.lengthM)
+          if (streetPath) {
+            matchedA = a
+            matchedB = b
+            matchedPath = streetPath
+            snapped = true
+            break
           }
         }
+        if (snapped) break
+      }
+
+      const isFirst = i === 0
+      const isLast = anchorLastToPoint && i === waypoints.length - 2
+      if (snapped && matchedA !== undefined && matchedB !== undefined) {
+        if (matchedPath) {
+          const built = buildConnectedStreetSegment(
+            this.graph,
+            matchedPath,
+            rawFrom,
+            rawTo,
+            isFirst,
+            isLast,
+            hour,
+            mode,
+          )
+          segPoints = built.points
+          segLength = built.lengthM
+          accumulate(agg, built.exposure)
+        } else {
+          const nodePt = this.graph.nodes[matchedB]
+          segPoints = []
+          if (isFirst) pushDedupPoint(segPoints, rawFrom)
+          pushDedupPoint(segPoints, nodePt)
+          if (isLast) pushDedupPoint(segPoints, rawTo)
+          if (segPoints.length < 2) segPoints = [rawFrom, nodePt]
+          segLength = polylineLengthM(segPoints)
+        }
+        const snappedEnd = isLast ? rawTo : this.graph.nodes[matchedB]
+        prevNode = matchedB
+        prevAnchor = snappedEnd
+        snappedWaypoints.push({ ...snappedEnd })
+      } else {
+        prevNode = undefined
+        prevAnchor = rawTo
+        snappedWaypoints.push({ ...rawTo })
       }
 
       if (snapped) snappedSegmentCount++
       totalDistanceM += segLength
-      segments.push({ from, to, points: segPoints, lengthM: Math.round(segLength), snapped })
-      for (let j = 0; j < segPoints.length; j++) {
-        if (i > 0 && j === 0) continue
-        allPoints.push(segPoints[j])
+      segments.push({
+        from: rawFrom,
+        to: rawTo,
+        points: segPoints,
+        lengthM: Math.round(segLength),
+        snapped,
+      })
+      for (const pt of segPoints) {
+        pushDedupPoint(allPoints, pt)
       }
     }
 
     const totalSegmentCount = segments.length
     return {
       points: allPoints,
+      snappedWaypoints,
       segments,
       totalDistanceM: Math.round(totalDistanceM),
       isRoadNetworkValidated: totalSegmentCount > 0 && snappedSegmentCount === totalSegmentCount,

@@ -2,7 +2,7 @@ import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-import { blockTiles, compareRoutes, noHorizontalOverflow, openDemoPreferences } from './passenger'
+import { blockTiles, compareRoutes, noHorizontalOverflow, openDemoPreferences, signIn } from './passenger'
 
 async function captureV4(page: Page, name: string, fullPage = true) {
   if (process.env.RAASTA_CAPTURE_V4 !== '1') return
@@ -112,9 +112,7 @@ test('enhanced SOS and Silent SOS handle GPS granted and denied without real cal
     })
   })
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/')
-  await page.getByRole('button', { name: /Enter Judge Demo/i }).click()
-  await expect(page.getByRole('heading', { name: 'Plan a journey' })).toBeVisible()
+  await signIn(page)
 
   await page.getByRole('button', { name: 'Assist' }).click()
   await expect(page).toHaveURL(/\/assist$/)
@@ -124,7 +122,7 @@ test('enhanced SOS and Silent SOS handle GPS granted and denied without real cal
   await expect(page.getByText('112').first()).toBeVisible()
   await expect(page.getByText(/Women.?s Helpline/i).first()).toBeVisible()
   await expect(page.getByText('1091').first()).toBeVisible()
-  await expect(page.getByText('Meera Kulkarni').first()).toBeVisible()
+  await expect(page.getByText('Sunita Deshmukh').first()).toBeVisible()
   await expect(page.getByText('Phone unavailable in OSM snapshot').first()).toBeVisible()
 
   // Trigger Silent SOS — I cannot speak (with GPS granted)
@@ -134,11 +132,13 @@ test('enhanced SOS and Silent SOS handle GPS granted and denied without real cal
   await expect(preview).toContainText('https://www.google.com/maps?q=18.520400,73.856700')
   const message = (await preview.textContent()) ?? ''
   expect(message).toContain('URGENT: I need help. I may be in danger and may not be able to speak.')
-  expect(message).toContain('Ananya Kulkarni (Judge Demo)')
+  expect(message).toContain('Priya Deshmukh')
   expect(message).toContain('Sent through Raasta SOS.')
   await captureV4(page, 'v4-silent-sos-mobile', true)
 
   // Simulation mode prevents real external dial/SMS and logs in timeline
+  const simSwitch = page.getByLabel(/Demo Simulation Mode/i)
+  if (!(await simSwitch.isChecked())) await simSwitch.check()
   await page.getByRole('button', { name: /Simulate SMS to Trusted Contact/i }).click()
   await expect(page.getByText(/\[Simulated\] Prefill SMS/i).first()).toBeVisible()
 
@@ -163,11 +163,10 @@ test('enhanced SOS and Silent SOS handle GPS granted and denied without real cal
   await noHorizontalOverflow(page)
 })
 
-test('custom map route drawing, waypoint editing, Safety Intelligence assessment, and comparison', async ({ page }, info) => {
+test('custom map route drawing connects waypoints sequentially without premature destination shortcuts, supports transport/fare, and compares cleanly', async ({ page }, info) => {
   test.skip(info.project.name !== 'chromium', 'V4 custom route drawing runs in Chromium.')
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/')
-  await page.getByRole('button', { name: /Enter Judge Demo/i }).click()
+  await signIn(page)
   await openDemoPreferences(page)
   await compareRoutes(page)
 
@@ -177,28 +176,49 @@ test('custom map route drawing, waypoint editing, Safety Intelligence assessment
   await drawBtn.click()
   await expect(page).toHaveURL(/\/custom-route$/)
 
-  // Add waypoints via accessible button + map click, then test Undo / Remove / Clear
-  await page.getByRole('button', { name: 'Add midpoint' }).click()
+  // 0 waypoints: zero route polylines (origin and destination are NOT prematurely connected!)
+  await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(0)
+
+  // Add P1 via map click -> connects Origin -> P1 ONLY (1 active continuous polyline = 2 path elements: outer + inner)
+  await page.locator('.raasta-map-canvas').click({ position: { x: 230, y: 110 } })
   await expect(page.getByText(/1 custom waypoint placed/)).toBeVisible()
-  await page.locator('.raasta-map-canvas').click({ position: { x: 180, y: 120 } })
-  await expect(page.getByText(/2 custom waypoints placed/)).toBeVisible()
+  await expect(page.locator('.raasta-map-dot--waypoint')).toHaveCount(1)
+  await expect(page.locator('.raasta-map-dot--waypoint').first()).toHaveText('1')
+  await expect.poll(() => page.locator('.leaflet-overlay-pane path').count()).toBe(2)
+
+  // Rapidly add P2, P3, P4, P5 -> single continuous polyline (still 2 path elements, numbered 1..5, zero stale/duplicate lines)
+  await page.locator('.raasta-map-canvas').click({ position: { x: 205, y: 120 } })
+  await page.locator('.raasta-map-canvas').click({ position: { x: 185, y: 130 } })
+  await page.locator('.raasta-map-canvas').click({ position: { x: 165, y: 138 } })
+  await page.locator('.raasta-map-canvas').click({ position: { x: 145, y: 148 } })
+  await expect(page.getByText(/5 custom waypoints placed/)).toBeVisible()
+  await expect(page.locator('.raasta-map-dot--waypoint')).toHaveCount(5)
+  await expect(page.locator('.raasta-map-dot--waypoint').nth(4)).toHaveText('5')
+  await expect.poll(() => page.locator('.leaflet-overlay-pane path').count()).toBe(2)
   await captureV4(page, 'v4-custom-route-draw-mobile', false)
 
+  // Undo removes latest waypoint (back to 4), Remove last removes another (3), Clear removes all geometry (0 paths)
   await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(page.getByText(/1 custom waypoint placed/)).toBeVisible()
+  await expect(page.getByText(/4 custom waypoints placed/)).toBeVisible()
+  await page.getByRole('button', { name: 'Remove last waypoint' }).click()
+  await expect(page.getByText(/3 custom waypoints placed/)).toBeVisible()
   await page.getByRole('button', { name: 'Clear route' }).click()
   await expect(page.getByText(/custom waypoint/)).toHaveCount(0)
+  await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(0)
 
-  // Add two midpoints and finish drawing
+  // Draw sequential route via Add midpoint (P1, P2) and Finish drawing -> connects to Destination once
   await page.getByRole('button', { name: 'Add midpoint' }).click()
   await page.getByRole('button', { name: 'Add midpoint' }).click()
   await page.getByRole('button', { name: 'Finish drawing' }).click()
 
-  // Verify Safety Intelligence assessment & honest warnings
+  // Verify Safety Intelligence assessment & transport mode selection -> Auto fare + OnePass eligibility
   await expect(page.getByRole('heading', { name: 'Assessment summary' })).toBeVisible()
+  await expect(page.getByText(/Select transport mode/i).first()).toBeVisible()
+  await page.getByRole('button', { name: 'Auto', exact: true }).click()
+  await expect(page.getByText(/Published auto meter rate/i)).toBeVisible()
+  await expect(page.getByRole('button', { name: /Book Demo OnePass \(Auto\)/i })).toBeVisible()
   await expect(page.getByText(/Observed concern:/i)).toBeVisible()
   await expect(page.getByText(/Evidence confidence:/i)).toBeVisible()
-  await expect(page.getByText(/Fares are not estimated for arbitrary user-drawn routes/i)).toBeVisible()
   await captureV4(page, 'v4-custom-route-assessed-mobile', false)
 
   // Save route & compare in CompareRoutes
@@ -209,5 +229,12 @@ test('custom map route drawing, waypoint editing, Safety Intelligence assessment
   await expect(customCard.getByText('User-defined')).toBeVisible()
   await expect(customCard.getByRole('button', { name: 'Compare' })).toHaveAttribute('aria-pressed', 'true')
   await captureV4(page, 'v4-compare-with-custom-mobile', true)
+  await noHorizontalOverflow(page)
+
+  // Also verify desktop layout for custom route drawer
+  await page.setViewportSize({ width: 1280, height: 860 })
+  await customCard.getByRole('button', { name: 'Edit' }).click()
+  await expect(page).toHaveURL(/\/custom-route$/)
+  await expect(page.locator('.raasta-map-canvas')).toBeVisible()
   await noHorizontalOverflow(page)
 })

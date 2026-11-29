@@ -1,5 +1,10 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { corridor, type CustomPathResult, type LatLon } from '../engine'
+import { prepareBookingDraft } from '../booking/bookingEngine'
+import { autoFare, busFare, corridor, type CustomPathResult, type LatLon } from '../engine'
+import { StreetGraph } from '../engine/street-graph'
+import { StreetRouting } from '../engine/street-routing'
 import { loadSafetyBundle, type SafetyBundle } from '../safety-intelligence/service'
 import type { PublicConcernReport } from '../safety-platform/types'
 import {
@@ -11,6 +16,7 @@ import {
   buildCustomRouteAssessment,
   haversineDistanceM,
   pathDistanceM,
+  segmentsToMapPaths,
 } from './customRouteAssess'
 
 const origin = corridor.origins[0]
@@ -77,6 +83,7 @@ describe('Custom Route Drawing & Assessment', () => {
     const bundle = await loadSafetyBundle()
     const partialSnap: CustomPathResult = {
       points: [{ lat: origin.lat, lon: origin.lon }, midpoint, { lat: destination.lat, lon: destination.lon }],
+      snappedWaypoints: [{ lat: origin.lat, lon: origin.lon }, midpoint, { lat: destination.lat, lon: destination.lon }],
       segments: [
         { from: origin, to: midpoint, points: [origin, midpoint], lengthM: 1200, snapped: true },
         { from: midpoint, to: destination, points: [midpoint, destination], lengthM: 1400, snapped: false },
@@ -108,12 +115,17 @@ describe('Custom Route Drawing & Assessment', () => {
     expect(assessment.warnings).toContain(CUSTOM_ROUTE_UNVERIFIED_WARNING)
   })
 
-  it('validates road-snapped routes and estimates ~4.5 km/h walking duration', async () => {
+  it('validates road-snapped routes and estimates ~4.5 km/h walking duration when Walk mode is chosen', async () => {
     const bundle = await loadSafetyBundle()
     const fullSnap: CustomPathResult = {
       points: [
         { lat: origin.lat, lon: origin.lon },
         { lat: 18.555, lon: 73.92 },
+        { lat: destination.lat, lon: destination.lon },
+      ],
+      snappedWaypoints: [
+        { lat: origin.lat, lon: origin.lon },
+        midpoint,
         { lat: destination.lat, lon: destination.lon },
       ],
       segments: [
@@ -136,6 +148,7 @@ describe('Custom Route Drawing & Assessment', () => {
       destinationPoint: { lat: destination.lat, lon: destination.lon },
       waypoints: [midpoint],
       departMin: 11 * 60,
+      transportMode: 'WALK',
       concerns: [],
       snappedResult: fullSnap,
       bundle,
@@ -143,9 +156,11 @@ describe('Custom Route Drawing & Assessment', () => {
 
     expect(assessment.isRoadNetworkValidated).toBe(true)
     expect(assessment.estimatedDurationMin).toBe(Math.max(1, Math.round((2250 / 1000) / 4.5 * 60)))
+    expect(assessment.estimatedFare).toBe(0)
+    expect(assessment.onePassEligible).toBe(false)
     expect(assessment.streetIndicators).toEqual(fullSnap.streetIndicators)
     expect(assessment.warnings).not.toContain(CUSTOM_ROUTE_UNVERIFIED_WARNING)
-    expect(assessment.warnings).toContain(CUSTOM_ROUTE_NO_FARE_WARNING)
+    expect(assessment.warnings).not.toContain(CUSTOM_ROUTE_NO_FARE_WARNING)
     expect(assessment.warnings).toContain(CUSTOM_ROUTE_DISCLAIMER_WARNING)
   })
 
@@ -194,6 +209,7 @@ describe('Custom Route Drawing & Assessment', () => {
 
     const snapped: CustomPathResult = {
       points: routePoints,
+      snappedWaypoints: routePoints,
       segments: [
         { from: routePoints[0], to: routePoints[1], points: [routePoints[0], routePoints[1]], lengthM: 1200, snapped: true },
         { from: routePoints[1], to: routePoints[2], points: [routePoints[1], routePoints[2]], lengthM: 1300, snapped: true },
@@ -292,5 +308,97 @@ describe('Custom Route Drawing & Assessment', () => {
     expect(assessment.warnings).toContain(CUSTOM_ROUTE_UNVERIFIED_WARNING)
     expect(assessment.warnings).toContain(CUSTOM_ROUTE_NO_FARE_WARNING)
     expect(assessment.warnings).toContain(CUSTOM_ROUTE_DISCLAIMER_WARNING)
+  })
+
+  it('routes 5+ sequential waypoints along real RSG2 streets without duplicate points or shortcuts, and prices Auto/Bus modes', async () => {
+    const binPath = resolve(__dirname, '..', '..', '..', 'app', 'app', 'src', 'main', 'assets', 'street_graph.bin')
+    const buf = readFileSync(binPath)
+    const graph = StreetGraph.read(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength))
+    const routing = new StreetRouting(graph)
+
+    // 5 intermediate waypoints along Pune Kharadi -> Ramwadi -> Bund Garden -> Deccan
+    const p1: LatLon = { lat: 18.5535, lon: 73.9380 }
+    const p2: LatLon = { lat: 18.5565, lon: 73.9140 }
+    const p3: LatLon = { lat: 18.5480, lon: 73.8920 }
+    const p4: LatLon = { lat: 18.5345, lon: 73.8775 }
+    const p5: LatLon = { lat: 18.5220, lon: 73.8540 }
+
+    const snap2 = routing.snapCustomPath([origin, p1, p2], 16 * 60, 'DRIVE', false)
+    expect(snap2.segments).toHaveLength(2)
+    expect(snap2.isRoadNetworkValidated).toBe(true)
+
+    const snap3 = routing.snapCustomPath([origin, p1, p2, p3], 16 * 60, 'DRIVE', false)
+    expect(snap3.segments).toHaveLength(3)
+    expect(snap3.isRoadNetworkValidated).toBe(true)
+    // Adding P3 preserves Origin->P1->P2 prefix and appends only P2->P3
+    expect(snap3.segments[0].points).toEqual(snap2.segments[0].points)
+    expect(snap3.segments[1].points).toEqual(snap2.segments[1].points)
+    expect(snap3.segments[2].points.length).toBeGreaterThan(5)
+
+    const fullSnap = routing.snapCustomPath([origin, p1, p2, p3, p4, p5, destination], 16 * 60, 'DRIVE')
+    expect(fullSnap.segments).toHaveLength(6)
+    expect(fullSnap.isRoadNetworkValidated).toBe(true)
+    expect(fullSnap.points.length).toBeGreaterThan(80)
+    // Road distance must exceed straight-line chord distance
+    expect(fullSnap.totalDistanceM).toBeGreaterThan(haversineDistanceM(origin, destination))
+
+    // Zero duplicate adjacent coordinates
+    for (let i = 1; i < fullSnap.points.length; i++) {
+      const prev = fullSnap.points[i - 1]
+      const cur = fullSnap.points[i]
+      const same = Math.abs(prev.lat - cur.lat) < 1e-6 && Math.abs(prev.lon - cur.lon) < 1e-6
+      expect(same).toBe(false)
+    }
+
+    // Continuous lime-green polyline merges all 6 snapped segments into 1 MapPath
+    const mapPaths = segmentsToMapPaths(fullSnap.segments)
+    expect(mapPaths).toHaveLength(1)
+    expect(mapPaths[0].mode).toBe('CUSTOM')
+    expect(mapPaths[0].approximate).toBe(false)
+
+    // Verify Auto & Bus pricing + OnePass eligibility
+    const bundle = await loadSafetyBundle()
+    const autoAssessment = assessCustomRouteSync({
+      originId: origin.id,
+      destinationId: destination.id,
+      originName: origin.name,
+      destinationName: destination.name,
+      originPoint: { lat: origin.lat, lon: origin.lon },
+      destinationPoint: { lat: destination.lat, lon: destination.lon },
+      waypoints: [p1, p2, p3, p4, p5],
+      departMin: 16 * 60,
+      transportMode: 'AUTO',
+      concerns: [],
+      snappedResult: fullSnap,
+      bundle,
+    })
+    expect(autoAssessment.estimatedFare).toBe(autoFare(corridor.fares.autoFare, fullSnap.totalDistanceM / 1000, 16 * 60 + 4))
+    expect(autoAssessment.onePassEligible).toBe(true)
+    const autoDraft = prepareBookingDraft({
+      customRoute: autoAssessment,
+      originId: origin.id,
+      destinationId: destination.id,
+      originName: origin.name,
+      destinationName: destination.name,
+    })
+    expect(autoDraft.isCustomWithoutSupportedLegs).toBe(false)
+    expect(autoDraft.bookableCount).toBe(1)
+
+    const shortBusAssessment = assessCustomRouteSync({
+      originId: origin.id,
+      destinationId: destination.id,
+      originName: origin.name,
+      destinationName: destination.name,
+      originPoint: { lat: origin.lat, lon: origin.lon },
+      destinationPoint: p2,
+      waypoints: [p1],
+      departMin: 16 * 60,
+      transportMode: 'BUS',
+      concerns: [],
+      snappedResult: snap2,
+      bundle,
+    })
+    expect(shortBusAssessment.estimatedFare).toBe(busFare(corridor.fares.pmpmlFareSlabs, snap2.totalDistanceM / 1000))
+    expect(shortBusAssessment.onePassEligible).toBe(true)
   })
 })

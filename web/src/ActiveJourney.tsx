@@ -1,6 +1,12 @@
-import { Map as MapIcon, Navigation2, Pause, Play, Shield, SkipForward, TriangleAlert } from 'lucide-react'
+import { Map as MapIcon, Navigation2, Pause, Play, QrCode, Shield, SkipForward, Ticket, TriangleAlert } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { UserAccount } from './auth/authTypes'
+import {
+  buildRebookingProposal, confirmRebookingProposal, findBookingForLeg, findNextBooking, formatBookingStatusLabel,
+} from './booking/bookingEngine'
+import { BookingTicketCard } from './booking/JourneyPass'
+import { RebookingSummary } from './booking/RebookingSummary'
+import type { OnePassJourneyPass, RebookingProposal } from './booking/types'
 import {
   affects, analyseJourney, applyStreetRanking, formatClock, journeyOptions, journeyProgress, nearbyPlaces, paidFare,
   recover, routeLabel, stepJourney, versusOriginal, versusWaiting,
@@ -28,6 +34,7 @@ export type ActiveTrip = {
   paidBefore: number
   ridesBefore: number
   reroutes: number
+  onePassId?: string
 }
 
 const problemNames: Record<Problem, string> = {
@@ -63,14 +70,16 @@ function ridesBefore(journey: Journey, index: number, waiting: boolean) {
 
 export function ActiveJourney({
   trip, setTrip, evidence, end, onReportConcern, demoBar, suggestedProblem, suggestedActionLabel, simulateOfflineTiles = false,
-  account, onlineMode = true, isDemo = false, onOpenProfileSettings,
+  account, onlineMode = true, isDemo = false, onOpenProfileSettings, activePass, onUpdatePass, onOpenPass,
 }: {
   trip: ActiveTrip; setTrip: (update: (before: ActiveTrip) => ActiveTrip) => void; evidence: Evidence[]; end: () => void
   onReportConcern?: () => void; demoBar?: ReactNode; suggestedProblem?: Problem; suggestedActionLabel?: string; simulateOfflineTiles?: boolean
   account?: UserAccount | null; onlineMode?: boolean; isDemo?: boolean; onOpenProfileSettings?: () => void
+  activePass?: OnePassJourneyPass | null; onUpdatePass?: (pass: OnePassJourneyPass) => void; onOpenPass?: () => void
 }) {
-  const [modal, setModal] = useState<'problem' | 'recovery' | 'help' | 'end' | 'directions'>()
+  const [modal, setModal] = useState<'problem' | 'recovery' | 'help' | 'end' | 'directions' | 'tickets'>()
   const [recovery, setRecovery] = useState<RecoveryState>()
+  const [rebookingProposal, setRebookingProposal] = useState<RebookingProposal | null>(null)
   const [overview, setOverview] = useState(false)
   const [nearby, setNearby] = useState<Nearby[] | null>()
   const [nearbyChoice, setNearbyChoice] = useState<Nearby>()
@@ -180,6 +189,16 @@ export function ActiveJourney({
     if (recovery?.phase !== 'ready' || !recoveryRoute) return
     const replacement = recoveryRoute
     const paid = recovery.paid
+    if (activePass && activePass.status !== 'CANCELLED' && trip.onePassId === activePass.passId) {
+      setRebookingProposal(buildRebookingProposal({
+        originalPass: activePass,
+        replacementJourney: replacement.journey,
+        minute: trip.minute,
+        awaitingBoarding: awaiting,
+        selectedAutoProvider: activePass.selectedAutoProvider,
+      }))
+      return
+    }
     setTrip(before => ({
       ...before, journey: replacement.journey, shapes: replacement.shapes, minute: replacement.journey.departMin,
       confirmed: [], awaitingBoarding: undefined, paused: false, paidBefore: paid, reroutes: before.reroutes + 1,
@@ -195,10 +214,40 @@ export function ActiveJourney({
     }
   }
 
+  function confirmOnePassRebooking() {
+    if (!rebookingProposal || recovery?.phase !== 'ready' || !recoveryRoute) return
+    const replacement = recoveryRoute
+    const revisedPass = confirmRebookingProposal(rebookingProposal)
+    onUpdatePass?.(revisedPass)
+    setTrip(before => ({
+      ...before,
+      journey: replacement.journey,
+      shapes: replacement.shapes,
+      minute: replacement.journey.departMin,
+      confirmed: [],
+      awaitingBoarding: undefined,
+      paused: false,
+      paidBefore: revisedPass.previouslyIncurredFare,
+      reroutes: before.reroutes + 1,
+      ridesBefore: before.ridesBefore + ridesBefore(journey, index, progress.waiting),
+      onePassId: revisedPass.passId,
+    }))
+    setOverview(true)
+    setRebookingProposal(null)
+    setRecovery(undefined)
+    setModal(undefined)
+    if (!replacement.shapes) {
+      void analyseJourney(replacement.journey).then(street => {
+        if (street) setTrip(before => before.journey === replacement.journey ? { ...before, shapes: street.shortestShapes } : before)
+      }).catch(() => undefined)
+    }
+  }
+
   function closeRecovery() {
     recoveryRequest.current++
     setModal(undefined)
     setRecovery(undefined)
+    setRebookingProposal(null)
   }
 
   function openHelp() {
@@ -254,6 +303,24 @@ export function ActiveJourney({
 
   const upcomingJourney = useMemo(() => ({ ...journey, legs: journey.legs.slice(index) }), [journey, index])
   const completedJourney = useMemo(() => ({ ...journey, legs: journey.legs.slice(0, index) }), [journey, index])
+  const linkedPass = activePass && activePass.status !== 'CANCELLED' && trip.onePassId === activePass.passId ? activePass : null
+  const currentBooking = findBookingForLeg(linkedPass, index)
+  const nextBooking = findNextBooking(linkedPass, index)
+  const displayBooking = currentBooking ?? nextBooking
+  const displayedFare = linkedPass ? linkedPass.totalFare : (trip.paidBefore + journey.fare)
+  const remainingFare = linkedPass
+    ? linkedPass.bookings
+        .filter(b => b.status !== 'USED' && b.status !== 'CANCELLED')
+        .reduce((sum, b) => sum + b.fare, 0)
+    : journey.legs
+        .slice(index + (progress.waiting ? 0 : 1))
+        .reduce((sum, item) => sum + item.fare, 0)
+  const firstLeg = journey.legs[0]
+  const firstBoardingGuide = firstLeg?.mode === 'WALK'
+    ? `Walk ${distanceLabel(firstLeg.distanceM ?? 0)} (~${firstLeg.moveMin} min) from ${firstLeg.from} to ${firstLeg.to}`
+    : firstLeg
+      ? `Board directly at ${firstLeg.from}`
+      : undefined
 
   return <>
     <MapLayout kind="active" map={<MapPanel paths={paths} pins={pins} progress={progress.position} fitToPaths={!nearbyChoice} simulateOfflineTiles={simulateOfflineTiles} />} overlay={
@@ -268,7 +335,7 @@ export function ActiveJourney({
     }>
       {demoBar}
       <div>
-        <div className="inline-between"><h1>Arrive {formatClock(journey.arriveMin)}</h1><strong className="active-fare">₹{trip.paidBefore + journey.fare}</strong></div>
+        <div className="inline-between"><h1>Arrive {formatClock(journey.arriveMin)}</h1><strong className="active-fare">₹{displayedFare}</strong></div>
         <p className="muted">{remaining} min to {destination} · Simulated journey (no live GPS)</p>
       </div>
       <progress className="journey-progress" max={100} value={progressPct} aria-label="Simulated journey progress" />
@@ -278,7 +345,55 @@ export function ActiveJourney({
             : reportedRisk ? 'A locally verified demo report affects this route.' : 'Following the simulated plan and timetable.'}</p>
         </div>
       </div>
-      {trip.reroutes > 0 && <p className="lime" role="status">Journey updated. Follow the new steps.</p>}
+      {trip.reroutes > 0 && (
+        <div className="inline-between">
+          <p className="lime" role="status">
+            {linkedPass ? 'Journey & OnePass updated. Follow the new steps.' : 'Journey updated. Follow the new steps.'}
+          </p>
+          {linkedPass && onOpenPass && (
+            <Button variant="text" onClick={onOpenPass}>View Pass</Button>
+          )}
+        </div>
+      )}
+      {linkedPass && (
+        <section className="onepass-active-bar" aria-label="Raasta OnePass active pass">
+          <div className="inline-between">
+            <span className="tag">
+              <Ticket size={13} aria-hidden /> OnePass {linkedPass.passRef}
+              {linkedPass.revision > 1 ? ` · Rev ${linkedPass.revision}` : ''}
+            </span>
+            {displayBooking && (
+              <span className="tag onepass-status-confirmed">
+                {displayBooking.ticketRef} · {formatBookingStatusLabel(displayBooking.status)}
+              </span>
+            )}
+          </div>
+          {firstBoardingGuide && index === 0 && (
+            <p className="muted" style={{ fontSize: '.84rem' }}>
+              <strong>First boarding guide:</strong> {firstBoardingGuide}
+            </p>
+          )}
+          {displayBooking && (
+            <p className="muted" style={{ fontSize: '.84rem' }}>
+              <strong>{currentBooking ? 'Current ticket:' : 'Next boarding point:'}</strong> {displayBooking.providerName} at {displayBooking.boardingLocation} ({displayBooking.scheduledDepartureLabel})
+            </p>
+          )}
+          <p className="muted" style={{ fontSize: '.8125rem' }}>
+            <strong>Upcoming transfer:</strong> {displayBooking?.transferInstruction ?? 'Direct ride — no transfers'}
+            {' · '}<strong>Remaining fare:</strong> ₹{remainingFare}
+          </p>
+          <div className="inline-actions">
+            <Button variant="outline" onClick={() => setModal('tickets')}>
+              <QrCode size={16} aria-hidden /> My Tickets ({linkedPass.bookings.length})
+            </Button>
+            {onOpenPass && (
+              <Button variant="text" onClick={onOpenPass}>
+                Journey Pass
+              </Button>
+            )}
+          </div>
+        </section>
+      )}
       {nearbyChoice && <p className="muted">Nearby mapped place shown. Opening hours are estimated.</p>}
       {awaiting && <section className="boarding-card stage-stack compact">
         <h2>Has bus {leg.route} arrived?</h2>
@@ -328,11 +443,25 @@ export function ActiveJourney({
         </Button>
       )}
     </Dialog>}
-    {modal === 'recovery' && recovery && <Dialog title={recovery.phase === 'none' ? 'No changes possible here' : `${problemNames[recovery.problem]}: other options`}
+    {modal === 'recovery' && recovery && <Dialog title={rebookingProposal ? 'Review OnePass Rebooking' : recovery.phase === 'none' ? 'No changes possible here' : `${problemNames[recovery.problem]}: other options`}
       close={closeRecovery}>
       {recovery.phase === 'busy' && <p className="check-loading" role="status">Checking alternatives…</p>}
       {recovery.phase === 'none' && <p className="muted">{recovery.reason}</p>}
-      {recovery.phase === 'ready' && <>
+      {recovery.phase === 'ready' && rebookingProposal && (
+        <RebookingSummary
+          proposal={rebookingProposal}
+          onChangeAutoProvider={provider => setRebookingProposal(prev => prev ? buildRebookingProposal({
+            originalPass: prev.originalPass,
+            replacementJourney: prev.replacementJourney,
+            minute: trip.minute,
+            awaitingBoarding: awaiting,
+            selectedAutoProvider: provider,
+          }) : null)}
+          onConfirmRebooking={confirmOnePassRebooking}
+          onBackToOptions={() => setRebookingProposal(null)}
+        />
+      )}
+      {recovery.phase === 'ready' && !rebookingProposal && <>
         <div><p>From {recovery.place} at {formatClock(trip.minute)}</p><PreferencesSummary preferences={trip.preferences} /></div>
         {!recovery.options.length && <p>No other route can be taken from here right now.</p>}
         {recovery.options[0] && <p className="recovery-recommendation">
@@ -350,10 +479,33 @@ export function ActiveJourney({
             selected={optionIndex === recovery.selected} onSelect={() => setRecovery({ ...recovery, selected: optionIndex })}
             note={<p className="recovery-delta">Compared with your original plan: {remainingDescription(comparison.lateMin, comparison.extraFare)}. ₹{recovery.paid} already paid.</p>} />
         })}
-        {recovery.options.length > 0 && <Button onClick={reroute}>Use this recovery route</Button>}
+        {recovery.options.length > 0 && (
+          <Button onClick={reroute}>
+            {linkedPass ? 'Review & Rebook OnePass' : 'Use this recovery route'}
+          </Button>
+        )}
       </>}
-      <Button variant="outline" onClick={closeRecovery}>Keep my current plan</Button>
+      {!rebookingProposal && <Button variant="outline" onClick={closeRecovery}>Keep my current plan</Button>}
     </Dialog>}
+    {modal === 'tickets' && linkedPass && (
+      <Dialog title="My Tickets · Raasta OnePass" close={() => setModal(undefined)}>
+        <p className="muted" style={{ fontSize: '.84rem' }}>
+          Passenger: <strong>{linkedPass.passengerName}</strong> · Combined fare: <strong>₹{linkedPass.totalFare}</strong> · Remaining fare: <strong>₹{remainingFare}</strong>
+        </p>
+        {linkedPass.bookings.map(booking => (
+          <BookingTicketCard
+            key={booking.bookingId}
+            booking={booking}
+            isNext={displayBooking?.bookingId === booking.bookingId}
+          />
+        ))}
+        {onOpenPass && (
+          <Button variant="outline" onClick={() => { setModal(undefined); onOpenPass() }}>
+            Open Full Journey Pass
+          </Button>
+        )}
+      </Dialog>
+    )}
     {modal === 'directions' && <Dialog title="Directions" close={() => setModal(undefined)}>
       <h3>{currentTitle}</h3><p className="muted">{leg.from} → {leg.to}</p>
       <LegList journey={journey} activeIndex={index} detailed />

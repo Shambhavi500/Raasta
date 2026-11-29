@@ -1,6 +1,8 @@
 import type { LatLon } from '../engine/model'
 import type { RouteSafetySummary } from '../safety-intelligence/service'
 
+export type CustomTransportMode = 'UNSPECIFIED' | 'WALK' | 'AUTO' | 'BUS'
+
 export interface CustomRouteSegmentInfo {
   from: LatLon
   to: LatLon
@@ -16,10 +18,15 @@ export interface CustomRouteAssessment {
   originName: string
   destinationName: string
   waypoints: LatLon[]
+  snappedWaypoints?: LatLon[]
   points: LatLon[]
   segments: CustomRouteSegmentInfo[]
   totalDistanceM: number
+  transportMode: CustomTransportMode
   estimatedDurationMin: number | null
+  estimatedFare: number | null
+  fareBasisLabel: string
+  onePassEligible: boolean
   isRoadNetworkValidated: boolean
   snappedSegmentCount: number
   totalSegmentCount: number

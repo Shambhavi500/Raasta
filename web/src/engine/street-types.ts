@@ -41,6 +41,7 @@ export interface ActivityHeatSpot {
 
 export interface CustomPathResult {
   points: LatLon[]
+  snappedWaypoints: LatLon[]
   segments: {
     from: LatLon
     to: LatLon
@@ -65,7 +66,7 @@ export type StreetRequest =
   | { type: 'journey'; journey: Journey; compare: boolean }
   | { type: 'places'; at: LatLon; minute: number }
   | { type: 'activity'; minute: number }
-  | { type: 'custom-path'; waypoints: LatLon[]; minute: number }
+  | { type: 'custom-path'; waypoints: LatLon[]; minute: number; mode?: 'WALK' | 'DRIVE'; anchorLastToPoint?: boolean }
 
 export interface StreetResponse {
   id: number

@@ -10,23 +10,26 @@ const colors: Record<string, string> = {
   BUS: '#F59E0B',
   METRO: '#38BDF8',
   AUTO: '#10B981',
+  CUSTOM: '#D4F639',
+  CUSTOM_UNVERIFIED: '#F59E0B',
   ALTERNATE: '#A3A6AD',
 }
 
 const point = ({ lat, lon }: MapPoint): L.LatLngTuple => [lat, lon]
 
-function pinMarker({ point: location, kind, label, color }: MapPin, caption = false) {
+function pinMarker({ point: location, kind, label, color, badge }: MapPin, caption = false) {
   const dot = document.createElement('span')
   dot.className = 'raasta-map-dot raasta-map-dot--' + kind
   if (color) dot.style.setProperty('--pin-color', color)
-  const size = kind === 'progress' ? 22 : kind === 'stop' ? 18 : 22
+  if (badge !== undefined) dot.textContent = String(badge)
+  const size = kind === 'progress' || kind === 'waypoint' ? 22 : kind === 'stop' ? 18 : 22
   const marker = L.marker(point(location), {
     icon: L.divIcon({ className: 'raasta-marker', html: dot, iconSize: [size, size] }),
     title: label,
     alt: label,
     keyboard: kind !== 'progress',
     interactive: kind !== 'progress',
-    zIndexOffset: kind === 'progress' ? 1000 : kind === 'origin' || kind === 'destination' ? 600 : kind === 'nearby' ? 550 : 200,
+    zIndexOffset: kind === 'progress' ? 1000 : kind === 'origin' || kind === 'destination' ? 600 : kind === 'waypoint' ? 580 : kind === 'nearby' ? 550 : 200,
   })
   const tooltip = document.createElement('span')
   tooltip.textContent = caption ? label.split(',')[0] : label
@@ -51,7 +54,7 @@ const noPaths: MapPath[] = []
 const noPins: MapPin[] = []
 
 export default function LeafletMap({
-  paths = noPaths, pins = noPins, progress, fitToPaths, focusPoints, streetContext, simulateOfflineTiles = false, drawingMode = false, onMapClick, className,
+  paths = noPaths, pins = noPins, progress, fitToPaths, focusPoints, preserveViewport = false, streetContext, simulateOfflineTiles = false, drawingMode = false, onMapClick, className,
 }: MapPanelProps) {
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
@@ -248,10 +251,11 @@ export default function LeafletMap({
     area.current = target
     const key = target.isValid() ? target.toBBoxString() : 'corridor'
     if (lastArea.current !== key) {
+      const isInitialFit = lastArea.current === ''
       lastArea.current = key
-      if (!hasProgress || !userPanned.current) fit()
+      if ((!preserveViewport || isInitialFit) && (!hasProgress || !userPanned.current)) fit()
     }
-  }, [paths, pins, fitToPaths, focusPoints, zoomLevel, hasProgress, fit])
+  }, [paths, pins, fitToPaths, focusPoints, preserveViewport, zoomLevel, hasProgress, fit])
 
   useEffect(() => {
     const context = contextLayers.current

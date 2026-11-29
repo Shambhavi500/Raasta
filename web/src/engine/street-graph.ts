@@ -54,22 +54,26 @@ export class StreetGraph {
   }
 
   nearestNode(at: LatLon, mode: TravelMode): number | undefined {
+    return this.nearestNodes(at, mode, 300, 1)[0]
+  }
+
+  nearestNodes(at: LatLon, mode: TravelMode, maxDistanceM = 600, limit = 4): number[] {
     const cx = Math.floor(at.lon / cellSize)
     const cy = Math.floor(at.lat / cellSize)
-    let nearest: number | undefined
-    let nearestM = 300
-    for (let dx = -1; dx <= 1; dx++) {
-      for (let dy = -1; dy <= 1; dy++) {
+    const cellSpan = Math.max(1, Math.ceil((maxDistanceM / 111_320) / cellSize))
+    const candidates: { node: number; metres: number }[] = []
+    for (let dx = -cellSpan; dx <= cellSpan; dx++) {
+      for (let dy = -cellSpan; dy <= cellSpan; dy++) {
         for (const node of this.grid.get(cellKey(cx + dx, cy + dy)) ?? []) {
           const metres = distanceM(at, this.nodes[node])
-          if (metres < nearestM && this.edges[node].some(edge => allows(this.streets[edge], mode))) {
-            nearest = node
-            nearestM = metres
+          if (metres < maxDistanceM && this.edges[node].some(edge => allows(this.streets[edge], mode))) {
+            candidates.push({ node, metres })
           }
         }
       }
     }
-    return nearest
+    candidates.sort((a, b) => a.metres - b.metres)
+    return candidates.slice(0, limit).map(c => c.node)
   }
 
   static read(buffer: ArrayBuffer): StreetGraph {

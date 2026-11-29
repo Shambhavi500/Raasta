@@ -241,7 +241,7 @@ describe('Raasta authStore', () => {
     if (!demo.ok) return
 
     expect(demo.account.isDemoAccount).toBe(true)
-    expect(demo.account.fullName).toBe('Ananya Kulkarni (Judge Demo)')
+    expect(demo.account.fullName).toBe('Ananya Kulkarni')
     expect(demo.account.trustedContacts[0].name).toBe('Meera Kulkarni')
     expect(demo.account.trustedContacts[0].relationship).toBe('Mother')
     expect(demo.account.trustedContacts[0].mobileNumber).toBe('9800000222')

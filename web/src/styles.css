@@ -947,3 +947,166 @@ body:has(.dialog[open]) { overflow: hidden; }
   .si-map-column { position: sticky; top: 16px; }
   .si-map-frame { height: clamp(460px, 66dvh, 720px); }
 }
+
+/* Raasta OnePass Unified Booking */
+.onepass-demo-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--amber);
+  border-radius: var(--radius);
+  background: var(--raised);
+  font-size: .875rem;
+}
+.onepass-demo-banner svg { color: var(--amber); flex-shrink: 0; margin-top: 2px; }
+.onepass-demo-banner strong { color: var(--amber); display: block; margin-bottom: 2px; }
+.onepass-passenger-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-small);
+  background: var(--high);
+}
+.onepass-passenger-row > div { display: grid; gap: 1px; min-width: 0; }
+.onepass-book-btn { margin-top: 10px; width: 100%; min-height: 44px; }
+.onepass-leg-list, .onepass-sequence-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+.onepass-leg-card {
+  display: grid;
+  gap: 7px;
+  padding: 12px;
+  border: 1px solid var(--outline);
+  border-radius: var(--radius);
+  background: var(--raised);
+  min-width: 0;
+}
+.onepass-leg-fare { font-size: 1.05rem; font-weight: 700; color: var(--lime); flex-shrink: 0; }
+.onepass-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.onepass-tag-neutral { color: var(--muted); }
+.onepass-status-confirmed { color: var(--lime); }
+.onepass-status-used { color: var(--success); }
+.onepass-status-cancelled { color: var(--error); }
+.onepass-ticket-card {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--outline);
+  border-radius: var(--radius);
+  background: var(--raised);
+  min-width: 0;
+}
+.onepass-ticket-next { border-color: var(--lime); box-shadow: inset 0 0 0 1px var(--lime); }
+.onepass-ticket-cancelled { opacity: .72; }
+.onepass-ticket-demo-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-small);
+  background: #f59e0b22;
+  border: 1px solid #f59e0b66;
+  color: var(--amber);
+  font-size: .75rem;
+  font-weight: 800;
+  letter-spacing: .03em;
+}
+.onepass-ticket-meta { display: grid; gap: 4px; font-size: .875rem; }
+.onepass-ticket-qr-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid #ffffff17;
+}
+.onepass-qr-wrap { display: grid; gap: 4px; justify-items: center; max-width: 128px; }
+.onepass-qr-svg { border-radius: 6px; border: 2px solid #f4f4f0; }
+.onepass-qr-caption {
+  font-size: .65rem;
+  color: var(--muted);
+  word-break: break-all;
+  text-align: center;
+}
+.onepass-qr-info { flex: 1 1 170px; display: grid; gap: 6px; min-width: 0; }
+.onepass-handoff-box {
+  display: grid;
+  gap: 3px;
+  padding: 7px 9px;
+  border-radius: var(--radius-small);
+  background: var(--high);
+}
+.onepass-handoff-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: .8rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.onepass-sequence-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding-block: 6px;
+}
+.onepass-sequence-item + .onepass-sequence-item { border-top: 1px solid #ffffff14; }
+.onepass-retired-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: .84rem;
+  padding-block: 4px;
+}
+.onepass-active-bar {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #d4f63966;
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+.auth-footer-disclosure {
+  margin-top: 20px;
+  padding-top: 12px;
+  border-top: 1px solid var(--outline);
+  font-size: .78rem;
+  line-height: 1.45;
+}
+.onepass-route-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.onepass-route-actions > button {
+  flex: 1 1 auto;
+  min-height: 44px;
+}
+.onepass-assistant-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--lime);
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+.onepass-countdown-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #d4f63922;
+  border: 1px solid var(--lime);
+  color: var(--lime);
+  font-size: .8125rem;
+  font-weight: 700;
+}

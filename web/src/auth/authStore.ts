@@ -448,6 +448,7 @@ export async function registerAccount(input: RegistrationInput): Promise<AuthAcc
     trustedContacts,
     emergencyConsent: true,
     locationSharingEnabled: input.locationSharingEnabled ?? true,
+    autoDemoBookingEnabled: input.autoDemoBookingEnabled ?? false,
     isDemoAccount: false,
     pinSalt,
     pinHash,
@@ -652,8 +653,8 @@ export async function createOrEnterDemoAccount(demoCode?: string): Promise<AuthA
   const pinHash = await hashPin(DEMO_ACCESS_CODE, pinSalt)
 
   const demoAccount: UserAccount = {
-    id: 'demo-judge-account',
-    fullName: 'Ananya Kulkarni (Judge Demo)',
+    id: 'demo-local-account',
+    fullName: 'Ananya Kulkarni',
     countryCode: '+91',
     mobileNumber: '9800000111',
     trustedContacts: [
@@ -693,6 +694,7 @@ export function updateAccountProfile(
     trustedContacts?: TrustedContact[]
     locationSharingEnabled?: boolean
     emergencyConsent?: boolean
+    autoDemoBookingEnabled?: boolean
   },
 ): AuthAccountResult {
   const state = loadAuthState()
@@ -764,6 +766,7 @@ export function updateAccountProfile(
     trustedContacts: nextContacts,
     emergencyConsent: nextConsent,
     locationSharingEnabled: patch.locationSharingEnabled ?? current.locationSharingEnabled,
+    autoDemoBookingEnabled: patch.autoDemoBookingEnabled ?? current.autoDemoBookingEnabled ?? false,
     updatedAt: Date.now(),
   }
 

@@ -1,10 +1,9 @@
-import { Eye, EyeOff, Info, KeyRound, ShieldCheck, UserPlus, Users } from 'lucide-react'
+import { Eye, EyeOff, KeyRound, ShieldCheck, Users } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { useI18n } from '../i18n'
 import { isSupabaseConfigured } from '../safety-platform/storageProvider'
 import { Button } from '../ui'
 import {
-  createOrEnterDemoAccount,
   getRememberedAccount,
   loadAuthState,
   loginWithPin,
@@ -16,7 +15,7 @@ import {
 } from './authStore'
 import type { UserAccount } from './authTypes'
 
-type AuthView = 'login' | 'register' | 'demo' | 'recover'
+type AuthView = 'login' | 'register' | 'recover'
 
 const RELATIONSHIPS = ['Mother', 'Father', 'Sibling', 'Spouse / Partner', 'Friend', 'Other'] as const
 
@@ -35,7 +34,7 @@ export function WelcomeAuth({ onAuthenticated }: { onAuthenticated: (account: Us
 
   const [accounts, setAccounts] = useState<UserAccount[]>(() => initialState.accounts)
   const [selectedAccountId, setSelectedAccountId] = useState<string>(defaultTarget?.id ?? '')
-  const [view, setView] = useState<AuthView>(() => (nonDemoAccounts.length > 0 ? 'login' : 'demo'))
+  const [view, setView] = useState<AuthView>(() => (nonDemoAccounts.length > 0 ? 'login' : 'register'))
 
   // Login state
   const [loginPin, setLoginPin] = useState('')
@@ -51,11 +50,6 @@ export function WelcomeAuth({ onAuthenticated }: { onAuthenticated: (account: Us
   const [showRecoverPin, setShowRecoverPin] = useState(false)
   const [recoverError, setRecoverError] = useState('')
   const [recoverBusy, setRecoverBusy] = useState(false)
-
-  // Demo state
-  const [demoCode, setDemoCode] = useState('')
-  const [demoError, setDemoError] = useState('')
-  const [demoBusy, setDemoBusy] = useState(false)
 
   // Register state
   const [fullName, setFullName] = useState('')
@@ -74,6 +68,7 @@ export function WelcomeAuth({ onAuthenticated }: { onAuthenticated: (account: Us
   const [regConfirmPin, setRegConfirmPin] = useState('')
   const [showRegPin, setShowRegPin] = useState(false)
   const [emergencyConsent, setEmergencyConsent] = useState(false)
+  const [autoDemoBookingEnabled, setAutoDemoBookingEnabled] = useState(false)
   const [regErrors, setRegErrors] = useState<Record<string, string>>({})
   const [regSubmitError, setRegSubmitError] = useState('')
   const [regBusy, setRegBusy] = useState(false)
@@ -88,7 +83,6 @@ export function WelcomeAuth({ onAuthenticated }: { onAuthenticated: (account: Us
   function handleSelectView(next: AuthView) {
     setLoginError('')
     setRecoverError('')
-    setDemoError('')
     setRegSubmitError('')
     setView(next)
   }
@@ -135,39 +129,6 @@ export function WelcomeAuth({ onAuthenticated }: { onAuthenticated: (account: Us
     }
   }
 
-  async function handleDemoSubmit(event: FormEvent) {
-    event.preventDefault()
-    setDemoBusy(true)
-    setDemoError('')
-    try {
-      const result = await createOrEnterDemoAccount(demoCode)
-      refreshAccounts()
-      if (!result.ok) {
-        setDemoError(result.error)
-        return
-      }
-      onAuthenticated(result.account)
-    } finally {
-      setDemoBusy(false)
-    }
-  }
-
-  async function handleQuickJudgeDemo() {
-    setDemoBusy(true)
-    setDemoError('')
-    try {
-      const result = await createOrEnterDemoAccount('123456')
-      refreshAccounts()
-      if (!result.ok) {
-        setDemoError(result.error)
-        return
-      }
-      onAuthenticated(result.account)
-    } finally {
-      setDemoBusy(false)
-    }
-  }
-
   async function handleRegisterSubmit(event: FormEvent) {
     event.preventDefault()
     setRegSubmitError('')
@@ -191,6 +152,7 @@ export function WelcomeAuth({ onAuthenticated }: { onAuthenticated: (account: Us
       confirmPin: regConfirmPin,
       emergencyConsent,
       locationSharingEnabled: true,
+      autoDemoBookingEnabled,
     }
 
     const validation = validateRegistration(payload)
@@ -215,11 +177,6 @@ export function WelcomeAuth({ onAuthenticated }: { onAuthenticated: (account: Us
     }
   }
 
-  function handleSwitchToRegister() {
-    switchAccount(null)
-    handleSelectView('register')
-  }
-
   return (
     <main className="welcome" id="main-content">
       <div className="welcome-brand">
@@ -228,27 +185,16 @@ export function WelcomeAuth({ onAuthenticated }: { onAuthenticated: (account: Us
       </div>
       <p className="welcome-tagline muted">{t('welcome.tagline')}</p>
 
-      <div className="demo-banner" role="note" aria-label="Authentication storage notice">
-        <Info size={22} aria-hidden />
-        <p>
-          {supabaseConfigured
-            ? 'Device-local PIN protection locks this browser session. Community concern sync is connected.'
-            : 'Device-local PIN protection for demonstration — not production backend authentication.'}
-        </p>
-      </div>
-
-      <div className="choice-buttons" role="tablist" aria-label="Sign-in options" style={{ marginBottom: 16 }}>
-        {registeredAccounts.length > 0 && (
-          <button
-            type="button"
-            role="tab"
-            className="choice-button"
-            aria-selected={view === 'login' || view === 'recover'}
-            onClick={() => handleSelectView('login')}
-          >
-            PIN Login
-          </button>
-        )}
+      <div className="choice-buttons" role="tablist" aria-label="Sign-in options" style={{ marginBlock: 20 }}>
+        <button
+          type="button"
+          role="tab"
+          className="choice-button"
+          aria-selected={view === 'login' || view === 'recover'}
+          onClick={() => handleSelectView('login')}
+        >
+          PIN Login
+        </button>
         <button
           type="button"
           role="tab"
@@ -256,23 +202,22 @@ export function WelcomeAuth({ onAuthenticated }: { onAuthenticated: (account: Us
           aria-selected={view === 'register'}
           onClick={() => handleSelectView('register')}
         >
-          Create account
-        </button>
-        <button
-          type="button"
-          role="tab"
-          className="choice-button"
-          aria-selected={view === 'demo'}
-          onClick={() => handleSelectView('demo')}
-        >
-          Judge Demo Mode
+          Create Account
         </button>
       </div>
+
+      {view === 'login' && !activeLoginAccount && (
+        <section className="street-card stage-stack" aria-labelledby="no-account-heading">
+          <h2 id="no-account-heading">Sign in with your PIN</h2>
+          <p className="muted">
+            No account is saved on this device yet. Select Create Account above to register your profile and 6-digit PIN.
+          </p>
+        </section>
+      )}
 
       {view === 'login' && activeLoginAccount && (
         <section className="street-card stage-stack" aria-labelledby="login-heading">
           <div className="stage-stack compact">
-            <span className="tag" style={{ justifySelf: 'start' }}>Returning User</span>
             <h2 id="login-heading">Welcome back, {activeLoginAccount.fullName}</h2>
             <p className="muted">
               Mobile: {maskMobileNumber(activeLoginAccount.countryCode, activeLoginAccount.mobileNumber)}
@@ -344,31 +289,19 @@ export function WelcomeAuth({ onAuthenticated }: { onAuthenticated: (account: Us
             </Button>
           </form>
 
-          <div className="stage-stack compact" style={{ borderTop: '1px solid var(--outline)', paddingTop: 10 }}>
-            <button
-              type="button"
-              className="text-link"
-              onClick={() => handleSelectView('recover')}
-            >
-              Forgot PIN? Recover on device
-            </button>
-            <div className="inline-actions">
-              <Button variant="outline" onClick={handleSwitchToRegister}>
-                <UserPlus size={16} aria-hidden />
-                <span>Create new account</span>
-              </Button>
-              <Button variant="outline" onClick={() => handleSelectView('demo')}>
-                <span>Judge Demo Mode</span>
-              </Button>
-            </div>
-          </div>
+          <button
+            type="button"
+            className="text-link"
+            onClick={() => handleSelectView('recover')}
+          >
+            Forgot PIN?
+          </button>
         </section>
       )}
 
       {view === 'recover' && activeLoginAccount && (
         <section className="street-card stage-stack" aria-labelledby="recover-heading">
           <div className="stage-stack compact">
-            <span className="tag" style={{ justifySelf: 'start' }}>Device-Local Recovery</span>
             <h2 id="recover-heading">Reset PIN for {activeLoginAccount.fullName}</h2>
             <p className="muted">
               Verifies your personal mobile and primary trusted contact number saved on this device (no SMS/OTP backend).
@@ -730,6 +663,15 @@ export function WelcomeAuth({ onAuthenticated }: { onAuthenticated: (account: Us
               {regErrors.emergencyConsent && (
                 <p className="error" role="alert">{regErrors.emergencyConsent}</p>
               )}
+
+              <label className="consent-row">
+                <input
+                  type="checkbox"
+                  checked={autoDemoBookingEnabled}
+                  onChange={event => setAutoDemoBookingEnabled(event.target.checked)}
+                />
+                <span>Enable automatic 10-second simulated OnePass booking countdown (demo mode only; no real payments)</span>
+              </label>
             </div>
 
             {regSubmitError && (
@@ -746,48 +688,13 @@ export function WelcomeAuth({ onAuthenticated }: { onAuthenticated: (account: Us
         </section>
       )}
 
-      {view === 'demo' && (
-        <section className="street-card stage-stack" aria-labelledby="demo-heading">
-          <div className="stage-stack compact">
-            <span className="tag" style={{ justifySelf: 'start' }}>Judge Demo Mode</span>
-            <h2 id="demo-heading">Instant Judge Demo Access</h2>
-            <p className="muted">{t('welcome.demoBanner')}</p>
-          </div>
-
-          <div className="preview-box">
-            <strong>Fictional demo profile</strong>
-            <span>Account: Ananya Kulkarni (Judge Demo) · +91 9800000111</span>
-            <span className="muted">Trusted contact: Meera Kulkarni (Mother) · +91 9800000222</span>
-          </div>
-
-          <form className="stage-stack compact" onSubmit={event => void handleDemoSubmit(event)}>
-            <label className="form-field">
-              <span>{t('welcome.codeLabel')}</span>
-              <input
-                value={demoCode}
-                onChange={event => {
-                  setDemoCode(event.target.value.replace(/\D/g, '').slice(0, 6))
-                  setDemoError('')
-                }}
-                autoComplete="off"
-                inputMode="numeric"
-                maxLength={6}
-                placeholder="123456"
-                aria-invalid={Boolean(demoError)}
-                aria-describedby={demoError ? 'demo-error' : undefined}
-              />
-            </label>
-            {demoError && <p className="error" id="demo-error" role="alert">{demoError}</p>}
-            <Button type="submit" disabled={demoBusy}>
-              {demoBusy ? 'Entering demo…' : t('welcome.submit')}
-            </Button>
-          </form>
-
-          <Button variant="outline" onClick={() => void handleQuickJudgeDemo()} disabled={demoBusy}>
-            Enter Judge Demo (123456)
-          </Button>
-        </section>
-      )}
+      <footer className="auth-footer-disclosure" aria-label="Authentication storage disclosure">
+        <p className="muted">
+          {supabaseConfigured
+            ? 'Device-local authentication: your profile and salted 6-digit PIN hash stay on this browser (no central auth server or SMS OTP). Community concern sync is connected.'
+            : 'Device-local authentication: your profile, emergency contacts, and salted 6-digit PIN hash are stored only in this browser. No central auth server, backend login, or SMS verification is used.'}
+        </p>
+      </footer>
     </main>
   )
 }

@@ -1,6 +1,6 @@
 import {
   Accessibility, Armchair, Check, ChevronDown, CircleHelp, Clock3, Compass, Flag, Footprints, IndianRupee,
-  LogOut, MapPin, RotateCcw, Search, Shield, Timer, UserRound, X,
+  LogOut, MapPin, RotateCcw, Search, Shield, Ticket, Timer, UserRound, X,
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { corridor, formatClock, parseClock, puneMinute, type Preferences } from './engine'
@@ -55,11 +55,11 @@ function PlaceRow({ name, subtitle, action, selected = false }: {
 }
 
 export function Planner({
-  input, change, navigate, signOut, reset, openDemos, resume, simulateOfflineTiles = false,
+  input, change, navigate, signOut, reset, openDemos, resume, openActivePass, simulateOfflineTiles = false,
   accountName, isDemoAccount,
 }: {
   input: TripInput; change: (input: TripInput) => void; navigate: Navigate; signOut: () => void
-  reset: () => void; openDemos: () => void; resume?: () => void; simulateOfflineTiles?: boolean
+  reset: () => void; openDemos: () => void; resume?: () => void; openActivePass?: () => void; simulateOfflineTiles?: boolean
   accountName?: string; isDemoAccount?: boolean
 }) {
   const { t } = useI18n()
@@ -104,6 +104,7 @@ export function Planner({
         </button>
       </div>
       {resume && <Button variant="outline" onClick={resume}>{t('planner.resume')}</Button>}
+      {openActivePass && <Button variant="outline" onClick={openActivePass}><Ticket size={17} aria-hidden /> View Active OnePass</Button>}
       <div className="trip-fields">
         <button type="button" onClick={() => navigate('/search/from')}><i className="field-dot" /><span><small>{t('planner.from')}</small><strong>{origin.name}</strong></span></button>
         <button type="button" onClick={() => navigate('/search/to')}><i className="field-dot field-dot-to" /><span><small>{t('planner.to')}</small><strong className={!destination ? 'muted' : ''}>{destination?.name ?? t('planner.chooseDestination')}</strong></span></button>
@@ -137,7 +138,7 @@ export function Planner({
     {modal === 'account' && <Dialog title="Account" close={() => setModal(undefined)}>
       <p className="muted">
         {accountName
-          ? `Signed in as ${accountName}${isDemoAccount ? ' (Judge Demo Mode)' : ' (Device-local PIN profile)'}.`
+          ? `Signed in as ${accountName}.`
           : 'Signed in with local access.'}
       </p>
       <Button variant="outline" onClick={() => { setModal(undefined); navigate('/settings') }}><UserRound size={18} aria-hidden /> Profile & SOS settings</Button>

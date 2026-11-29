@@ -1,8 +1,15 @@
 import { Compass, HandHelping, Settings as SettingsIcon, ShieldCheck, Users } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { deleteAccountRecords, getActiveAccount, lockSession } from './auth/authStore'
+import { deleteAccountRecords, getActiveAccount, lockSession, updateAccountProfile } from './auth/authStore'
 import type { UserAccount } from './auth/authTypes'
 import { WelcomeAuth } from './auth/WelcomeAuth'
+import {
+  cancelDemoPass, confirmDemoBooking, prepareBookingDraft, syncPassWithTripProgress, updateDraftAutoProvider,
+} from './booking/bookingEngine'
+import { BookingSummary } from './booking/BookingSummary'
+import { JourneyPass } from './booking/JourneyPass'
+import { clearOnePassStorage, getActiveOnePass, loadOnePassStore, upsertOnePass } from './booking/storage'
+import type { AutoProviderId, BookingDraft, OnePassJourneyPass } from './booking/types'
 import { CustomRouteDrawer } from './custom-route/CustomRouteDrawer'
 import type { CustomRouteAssessment } from './custom-route/customRouteTypes'
 import {
@@ -99,6 +106,9 @@ export default function App() {
   const [selected, setSelected] = useState(() => readSaved('selected', 0, true, Number.isInteger))
   const [customRoutes, setCustomRoutes] = useState<Record<string, CustomRouteAssessment>>(() => readSaved('custom-routes', {}, true))
   const [customSelected, setCustomSelected] = useState(() => readSaved<boolean>('custom-selected', false, true) === true)
+  const [bookingDraft, setBookingDraft] = useState<BookingDraft | null>(() => readSaved<BookingDraft | null>('onepass-draft', null, true))
+  const [assistantAutoProvider, setAssistantAutoProvider] = useState<AutoProviderId>('uber_auto')
+  const [activePass, setActivePass] = useState<OnePassJourneyPass | null>(() => getActiveOnePass())
   const [variant, setVariant] = useState<RouteVariant>(() => readSaved('variant', 'shortest', true, value => value === 'shortest' || value === 'safest'))
   const [trip, setActiveTrip] = useState(() => readSaved<ActiveTrip | null>('active', null, true, isTrip))
   const [savedFeedback, setSavedFeedback] = useState(() => readSaved<boolean>('feedback-saved', false, true) === true)
@@ -137,6 +147,8 @@ export default function App() {
   else if (page === '/welcome' && signedIn) page = '/'
   else if (page === '/journey' && trip?.arrived) page = '/feedback'
   else if ((page === '/journey' && !trip) || (page === '/feedback' && !trip?.arrived)) page = '/'
+  else if (page === '/book' && !bookingDraft) page = snapshot?.options.length ? '/compare' : '/'
+  else if (page === '/pass' && !activePass) page = '/'
   else if ((page === '/preferences' || page === '/checks' || isCalculatedPage) && !hasDestination) page = '/'
   else if (isCalculatedPage && !snapshot?.options.length) page = '/checks'
 
@@ -170,7 +182,8 @@ export default function App() {
     document.title = page === '/' || page === '/welcome' ? 'Raasta | Journey planner'
       : `Raasta | ${({
         '/preferences': 'Travel preferences', '/checks': 'Checking routes', '/compare': 'Compare routes', '/custom-route': 'Draw custom route',
-        '/details': 'Journey details', '/journey': 'Simulated journey', '/feedback': 'Journey complete',
+        '/details': 'Journey details', '/book': 'Raasta OnePass Booking', '/pass': 'Raasta OnePass',
+        '/journey': 'Simulated journey', '/feedback': 'Journey complete',
         '/reports': 'Your reports', '/safety': 'Safety Intelligence', '/search/from': 'Choose a starting point', '/search/to': 'Choose a destination',
         '/community': 'Community safety', '/community/report': 'Report concern',
         '/assist': 'Assist & trusted sharing', '/settings': 'Settings', '/insights': 'Raasta Insights',
@@ -179,6 +192,16 @@ export default function App() {
 
   useEffect(() => { writeSaved('active', trip, true) }, [trip])
   useEffect(() => { writeSaved('demo', activeDemo, true) }, [activeDemo])
+  useEffect(() => { writeSaved('onepass-draft', bookingDraft, true) }, [bookingDraft])
+
+  useEffect(() => {
+    if (!trip?.onePassId || !activePass || activePass.passId !== trip.onePassId) return
+    const synced = syncPassWithTripProgress(activePass, trip.journey, trip.minute, trip.awaitingBoarding !== undefined)
+    if (synced !== activePass) {
+      upsertOnePass(synced, true)
+      setActivePass(synced)
+    }
+  }, [activePass, trip?.awaitingBoarding, trip?.journey, trip?.minute, trip?.onePassId])
 
   useEffect(() => {
     if (page !== '/checks' || !input.destinationId || snapshot) return
@@ -403,11 +426,15 @@ export default function App() {
     setReportReturn('/')
     setCustomRoutes({})
     setCustomSelected(false)
+    setBookingDraft(null)
+    setActivePass(null)
+    clearOnePassStorage()
     writeSaved('preferences', null)
     writeSaved('feedback-log', null)
     writeSaved('reports-return', null, true)
     writeSaved('custom-routes', null, true)
     writeSaved('custom-selected', null, true)
+    writeSaved('onepass-draft', null, true)
     resetSafetyPlatformStorage()
     setPublicConcerns(loadPublicConcerns(true))
     setPrivateNotes([])
@@ -423,15 +450,212 @@ export default function App() {
   }
 
   const lastShape = loadedShape?.journey === selectedChoice?.ranked.journey ? loadedShape?.street : undefined
-  const displayChoice = selectedChoice && (lastShape ? { ...selectedChoice, street: lastShape } : selectedChoice)
+  const displayChoice = useMemo(
+    () => (selectedChoice && (lastShape ? { ...selectedChoice, street: lastShape } : selectedChoice)),
+    [lastShape, selectedChoice],
+  )
+  const autoDemoBookingEnabled = Boolean(account?.autoDemoBookingEnabled)
+
+  const assistantDraft = useMemo(() => {
+    if (!displayChoice || !snapshot || customSelected) return null
+    const { journey } = deriveRoute(displayChoice, variant)
+    const originName = corridor.origins.find(o => o.id === input.originId)?.name ?? journey.legs[0]?.from ?? 'Origin'
+    const destinationName = corridor.destinations.find(d => d.id === input.destinationId)?.name ?? journey.legs.at(-1)?.to ?? 'Destination'
+    return prepareBookingDraft({
+      journey,
+      originId: input.originId,
+      destinationId: input.destinationId,
+      originName,
+      destinationName,
+      passengerName: account?.fullName,
+      selectedAutoProvider: assistantAutoProvider,
+    })
+  }, [account?.fullName, assistantAutoProvider, customSelected, displayChoice, input.destinationId, input.originId, snapshot, variant])
+
+  function handleToggleAutoDemoBooking(enabled: boolean) {
+    if (!account) return
+    const result = updateAccountProfile(account.id, { autoDemoBookingEnabled: enabled })
+    if (result.ok) setAccount(result.account)
+  }
+
+  function buildDraftForRoute(index: number): BookingDraft | null {
+    if (!snapshot?.options[index]) return null
+    const choice = snapshot.options[index]
+    const effectiveChoice = loadedShape?.journey === choice.ranked.journey && loadedShape?.street
+      ? { ...choice, street: loadedShape.street }
+      : choice
+    const { journey } = deriveRoute(effectiveChoice, variant)
+    const originName = corridor.origins.find(o => o.id === input.originId)?.name ?? journey.legs[0]?.from ?? 'Origin'
+    const destinationName = corridor.destinations.find(d => d.id === input.destinationId)?.name ?? journey.legs.at(-1)?.to ?? 'Destination'
+    return prepareBookingDraft({
+      journey,
+      originId: input.originId,
+      destinationId: input.destinationId,
+      originName,
+      destinationName,
+      passengerName: account?.fullName,
+      selectedAutoProvider: assistantAutoProvider,
+    })
+  }
+
+  function openBookingForRoute(index: number) {
+    const draft = buildDraftForRoute(index)
+    if (!draft) return
+    choose(index)
+    setBookingDraft(draft)
+    navigate('/book')
+  }
+
+  function viewRoute(index: number) {
+    if (!snapshot?.options[index]) return
+    choose(index)
+    navigate('/details')
+  }
+
+  function startRouteDirectly(index: number) {
+    if (!snapshot?.options[index] || !input.destinationId) return
+    choose(index)
+    const choice = snapshot.options[index]
+    const effectiveChoice = loadedShape?.journey === choice.ranked.journey && loadedShape?.street
+      ? { ...choice, street: loadedShape.street }
+      : choice
+    const { journey, shapes } = deriveRoute(effectiveChoice, variant)
+    const matchingPass = activePass && activePass.status !== 'CANCELLED'
+      && activePass.journey.departMin === journey.departMin
+      && activePass.journey.kind === journey.kind
+      && activePass.journey.busRoute === journey.busRoute
+      ? activePass
+      : undefined
+    setActiveTrip({
+      original: journey,
+      journey,
+      shapes,
+      destinationId: input.destinationId,
+      preferences: snapshot.preferences,
+      minute: journey.departMin,
+      confirmed: [],
+      arrived: false,
+      paused: false,
+      speed: 2,
+      paidBefore: matchingPass?.previouslyIncurredFare ?? 0,
+      ridesBefore: 0,
+      reroutes: 0,
+      onePassId: matchingPass?.passId,
+    })
+    setSavedFeedback(false)
+    writeSaved('feedback-saved', null, true)
+    navigate('/journey')
+    if (!shapes) {
+      void analyseJourney(journey).then(street => {
+        if (street) setTrip(before => before.journey === journey ? { ...before, shapes: street.shortestShapes } : before)
+      }).catch(() => undefined)
+    }
+  }
+
+  function handleConfirmDraftAndOpenPass(draft: BookingDraft) {
+    const store = loadOnePassStore()
+    const { pass } = confirmDemoBooking(draft, store.passes)
+    upsertOnePass(pass, true)
+    setActivePass(pass)
+    setBookingDraft(null)
+    navigate('/pass', true)
+  }
+
+  function openBookingForCustomRoute() {
+    if (!currentCustomRoute) return
+    chooseCustom()
+    const draft = prepareBookingDraft({
+      customRoute: currentCustomRoute,
+      originId: currentCustomRoute.originId,
+      destinationId: currentCustomRoute.destinationId,
+      originName: currentCustomRoute.originName,
+      destinationName: currentCustomRoute.destinationName,
+      passengerName: account?.fullName,
+    })
+    setBookingDraft(draft)
+    navigate('/book')
+  }
+
+  function handleSelectAutoProvider(provider: AutoProviderId) {
+    setBookingDraft(prev => prev ? updateDraftAutoProvider(prev, provider) : prev)
+  }
+
+  function handleConfirmBooking() {
+    if (!bookingDraft) return
+    const store = loadOnePassStore()
+    const { pass } = confirmDemoBooking(bookingDraft, store.passes)
+    upsertOnePass(pass, true)
+    setActivePass(pass)
+    setBookingDraft(null)
+    navigate('/pass', true)
+  }
+
+  function handleUpdateActivePass(nextPass: OnePassJourneyPass) {
+    upsertOnePass(nextPass, true)
+    setActivePass(nextPass)
+  }
+
+  function handleCancelActivePass() {
+    if (!activePass) return
+    const cancelled = cancelDemoPass(activePass)
+    upsertOnePass(cancelled, true)
+    setActivePass(cancelled)
+  }
+
+  function startFromPass() {
+    if (!activePass || activePass.status === 'CANCELLED') return
+    if (trip && !trip.arrived && trip.onePassId === activePass.passId) {
+      navigate('/journey')
+      return
+    }
+    const journey = activePass.journey
+    const matchingChoice = snapshot?.options.find(opt => {
+      const derived = deriveRoute(opt, variant)
+      return derived.journey.kind === journey.kind
+        && derived.journey.busRoute === journey.busRoute
+        && derived.journey.departMin === journey.departMin
+    })
+    const shapes = matchingChoice ? deriveRoute(matchingChoice, variant).shapes : undefined
+    const destinationId = activePass.destinationId ?? input.destinationId ?? corridor.destinations[0].id
+    const synced = syncPassWithTripProgress(activePass, journey, journey.departMin, false)
+    upsertOnePass(synced, true)
+    setActivePass(synced)
+    setActiveTrip({
+      original: journey,
+      journey,
+      shapes,
+      destinationId,
+      preferences: snapshot?.preferences ?? preferences,
+      minute: journey.departMin,
+      confirmed: [],
+      arrived: false,
+      paused: false,
+      speed: 2,
+      paidBefore: synced.previouslyIncurredFare,
+      ridesBefore: 0,
+      reroutes: 0,
+      onePassId: synced.passId,
+    })
+    setSavedFeedback(false)
+    writeSaved('feedback-saved', null, true)
+    navigate('/journey')
+    if (!shapes) {
+      void analyseJourney(journey).then(street => {
+        if (street) setTrip(before => before.journey === journey ? { ...before, shapes: street.shortestShapes } : before)
+      }).catch(() => undefined)
+    }
+  }
 
   function start() {
     if (!selectedChoice || !displayChoice || !input.destinationId || !snapshot) return
     const { journey, shapes } = deriveRoute(displayChoice, variant)
+    const matchingPass = activePass && activePass.status !== 'CANCELLED' && activePass.journey.departMin === journey.departMin && activePass.journey.kind === journey.kind
+      ? activePass
+      : undefined
     setActiveTrip({
       original: journey, journey, shapes, destinationId: input.destinationId, preferences: snapshot.preferences,
       minute: journey.departMin, confirmed: [], arrived: false, paused: false, speed: 2, paidBefore: 0,
-      ridesBefore: 0, reroutes: 0,
+      ridesBefore: 0, reroutes: 0, onePassId: matchingPass?.passId,
     })
     setSavedFeedback(false)
     writeSaved('feedback-saved', null, true)
@@ -465,6 +689,7 @@ export default function App() {
       content = <Planner input={input} change={changeInput} navigate={next => next === '/reports' ? showReports('/') : next === '/preferences' ? openPreferences() : navigate(next)}
         signOut={signOut} reset={reset} openDemos={() => setDemoModalOpen(true)}
         resume={trip && !trip.arrived ? () => navigate('/journey') : undefined}
+        openActivePass={activePass && activePass.status !== 'CANCELLED' ? () => navigate('/pass') : undefined}
         simulateOfflineTiles={simulateOfflineTiles}
         accountName={account?.fullName}
         isDemoAccount={account?.isDemoAccount} />
@@ -490,7 +715,18 @@ export default function App() {
           customRoute={currentCustomRoute}
           customSelected={customSelected && Boolean(currentCustomRoute)}
           onSelectCustom={chooseCustom}
-          onDrawCustomRoute={() => navigate('/custom-route')} />
+          onDrawCustomRoute={() => navigate('/custom-route')}
+          onViewRoute={viewRoute}
+          onBookRoute={openBookingForRoute}
+          onStartRoute={startRouteDirectly}
+          onBookCustomRoute={openBookingForCustomRoute}
+          activeBookingDraft={assistantDraft}
+          activePass={activePass}
+          autoDemoBookingEnabled={autoDemoBookingEnabled}
+          onToggleAutoDemoBooking={handleToggleAutoDemoBooking}
+          onSelectDraftAutoProvider={setAssistantAutoProvider}
+          onConfirmAssistantBooking={handleConfirmDraftAndOpenPass}
+          onViewPass={() => navigate('/pass')} />
       }
       break
     case '/custom-route': {
@@ -513,6 +749,24 @@ export default function App() {
           compareBaseline={compareBaseline}
           simulateOfflineTiles={simulateOfflineTiles}
           onSave={saveCustomRoute}
+          onBook={assessed => {
+            const key = `${assessed.originId}:${assessed.destinationId}`
+            const next = { ...customRoutes, [key]: assessed }
+            setCustomRoutes(next)
+            writeSaved('custom-routes', next, true)
+            setCustomSelected(true)
+            writeSaved('custom-selected', true, true)
+            const draft = prepareBookingDraft({
+              customRoute: assessed,
+              originId: assessed.originId,
+              destinationId: assessed.destinationId,
+              originName: assessed.originName,
+              destinationName: assessed.destinationName,
+              passengerName: account?.fullName,
+            })
+            setBookingDraft(draft)
+            navigate('/book')
+          }}
           onCancel={() => navigate('/compare')}
         />
       }
@@ -522,7 +776,36 @@ export default function App() {
       if (snapshot && displayChoice) {
         content = <JourneyDetails choice={displayChoice} reference={snapshot.options[selectedIndex === 0 ? 1 : 0]}
           variant={variant} update={chooseVariant} evidence={evidence} safetyAware={snapshot.preferences.safetyAware}
-          back={() => navigate('/compare')} start={start} demoBar={demoBar} simulateOfflineTiles={simulateOfflineTiles} />
+          back={() => navigate('/compare')} start={start} onBook={() => openBookingForRoute(selectedIndex)} demoBar={demoBar} simulateOfflineTiles={simulateOfflineTiles} />
+      }
+      break
+    case '/book':
+      if (bookingDraft) {
+        content = <BookingSummary
+          draft={bookingDraft}
+          autoDemoBookingEnabled={autoDemoBookingEnabled}
+          onToggleAutoDemoBooking={handleToggleAutoDemoBooking}
+          onSelectAutoProvider={handleSelectAutoProvider}
+          onConfirm={handleConfirmBooking}
+          onBack={() => navigate('/compare')}
+          onInspectCustomRoute={bookingDraft.isCustomWithoutSupportedLegs ? () => navigate('/custom-route') : undefined}
+        />
+      }
+      break
+    case '/pass':
+      if (activePass) {
+        const activeLegIdx = trip && trip.onePassId === activePass.passId
+          ? Math.max(0, activePass.bookings.findIndex(b => b.status === 'ACTIVE' || b.status === 'DEMO_CONFIRMED'))
+          : 0
+        const isJourneyActive = Boolean(trip && !trip.arrived && trip.onePassId === activePass.passId)
+        content = <JourneyPass
+          pass={activePass}
+          activeLegIndex={activeLegIdx}
+          isJourneyActive={isJourneyActive}
+          onStartJourney={startFromPass}
+          onCancelPass={handleCancelActivePass}
+          onBack={() => navigate('/')}
+        />
       }
       break
     case '/journey':
@@ -530,7 +813,10 @@ export default function App() {
         demoBar={demoBar} suggestedProblem={currentDemo?.suggestedProblem} suggestedActionLabel={currentDemo?.suggestedActionLabel}
         simulateOfflineTiles={simulateOfflineTiles} onReportConcern={() => navigate('/community/report')}
         account={account} onlineMode={onlineMode && !simulateOfflineTiles} isDemo={Boolean(currentDemo)}
-        onOpenProfileSettings={() => navigate('/settings')} />
+        onOpenProfileSettings={() => navigate('/settings')}
+        activePass={activePass}
+        onUpdatePass={handleUpdateActivePass}
+        onOpenPass={() => navigate('/pass')} />
       break
     case '/feedback':
       if (trip) {

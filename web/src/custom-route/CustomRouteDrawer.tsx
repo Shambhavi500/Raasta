@@ -1,11 +1,16 @@
-import { Check, MapPin, Minus, Plus, RotateCcw, Route, Shield, Trash2, TriangleAlert } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
-import { formatClock, type LatLon, type Place } from '../engine'
+import { BusFront, CarTaxiFront, Check, Footprints, MapPin, Minus, Plus, RotateCcw, Route, Shield, Ticket, Trash2, TriangleAlert } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { formatClock, snapCustomPath, type CustomPathResult, type LatLon, type Place } from '../engine'
 import MapPanel, { type MapPath, type MapPin as MapPanelPin } from '../MapPanel'
 import type { PublicConcernReport } from '../safety-platform/types'
 import { Back, Button, MapLayout, distanceLabel } from '../ui'
-import { buildCustomRouteAssessment, pathDistanceM } from './customRouteAssess'
-import type { CustomRouteAssessment } from './customRouteTypes'
+import {
+  buildCustomRouteAssessment,
+  calculateCustomTransportMetrics,
+  pathDistanceM,
+  segmentsToMapPaths,
+} from './customRouteAssess'
+import type { CustomRouteAssessment, CustomTransportMode } from './customRouteTypes'
 
 export interface CustomRouteDrawerProps {
   origin: Place & { id: string }
@@ -21,8 +26,15 @@ export interface CustomRouteDrawerProps {
   }
   simulateOfflineTiles?: boolean
   onSave: (assessment: CustomRouteAssessment) => void
+  onBook?: (assessment: CustomRouteAssessment) => void
   onCancel: () => void
 }
+
+const TRANSPORT_OPTIONS: { id: Exclude<CustomTransportMode, 'UNSPECIFIED'>; label: string; icon: typeof Footprints }[] = [
+  { id: 'WALK', label: 'Walk', icon: Footprints },
+  { id: 'AUTO', label: 'Auto', icon: CarTaxiFront },
+  { id: 'BUS', label: 'Bus', icon: BusFront },
+]
 
 export function CustomRouteDrawer({
   origin,
@@ -33,55 +45,103 @@ export function CustomRouteDrawer({
   compareBaseline,
   simulateOfflineTiles = false,
   onSave,
+  onBook,
   onCancel,
 }: CustomRouteDrawerProps) {
+  // Ordered intermediate waypoints only: Origin -> P1 -> P2 -> ... (Destination connects ONLY on Finish)
   const [waypoints, setWaypoints] = useState<LatLon[]>(() => existingRoute?.waypoints ?? [])
   const [history, setHistory] = useState<LatLon[][]>([])
+  const [transportMode, setTransportMode] = useState<CustomTransportMode>(
+    () => existingRoute?.transportMode ?? 'UNSPECIFIED',
+  )
   const [isDrawing, setIsDrawing] = useState(true)
+  const [snappingLive, setSnappingLive] = useState(false)
+  const [liveSnap, setLiveSnap] = useState<CustomPathResult | null>(null)
   const [assessing, setAssessing] = useState(false)
   const [assessError, setAssessError] = useState('')
   const [assessment, setAssessment] = useState<CustomRouteAssessment | null>(existingRoute ?? null)
-  const requestIdRef = useRef(0)
+  const liveRequestRef = useRef(0)
+  const finishRequestRef = useRef(0)
 
   const originPoint: LatLon = useMemo(() => ({ lat: origin.lat, lon: origin.lon }), [origin.lat, origin.lon])
   const destinationPoint: LatLon = useMemo(() => ({ lat: destination.lat, lon: destination.lon }), [destination.lat, destination.lon])
+  const streetTravelMode = transportMode === 'AUTO' || transportMode === 'BUS' ? 'DRIVE' : 'WALK'
 
-  const livePoints = useMemo<LatLon[]>(
-    () => [originPoint, ...waypoints, destinationPoint],
-    [originPoint, waypoints, destinationPoint],
-  )
-  const liveDistanceM = useMemo(() => Math.round(pathDistanceM(livePoints)), [livePoints])
-  const focusPoints = useMemo<LatLon[]>(
-    () => [originPoint, destinationPoint, ...waypoints],
-    [originPoint, destinationPoint, waypoints],
+  // Sequential street snapping during drawing: strictly [Origin, ...waypoints] — NEVER Destination!
+  useEffect(() => {
+    if (!isDrawing) return
+    const reqId = ++liveRequestRef.current
+    if (waypoints.length === 0) {
+      setLiveSnap(null)
+      setSnappingLive(false)
+      return
+    }
+    setSnappingLive(true)
+    const sequence = [originPoint, ...waypoints]
+    void snapCustomPath(sequence, departMin, streetTravelMode, false)
+      .then(result => {
+        if (reqId !== liveRequestRef.current) return
+        setLiveSnap(result)
+      })
+      .catch(() => {
+        if (reqId !== liveRequestRef.current) return
+        setLiveSnap(null)
+      })
+      .finally(() => {
+        if (reqId === liveRequestRef.current) {
+          setSnappingLive(false)
+        }
+      })
+  }, [isDrawing, waypoints, originPoint, departMin, streetTravelMode])
+
+  const livePreviewDistanceM = useMemo(() => {
+    if (waypoints.length === 0) return 0
+    if (liveSnap && liveSnap.totalDistanceM > 0) return liveSnap.totalDistanceM
+    return Math.round(pathDistanceM([originPoint, ...waypoints]))
+  }, [waypoints, liveSnap, originPoint])
+
+  const initialFocusPoints = useMemo<LatLon[]>(
+    () => [originPoint, destinationPoint],
+    [originPoint, destinationPoint],
   )
 
-  const previewPins = useMemo<MapPanelPin[]>(() => [
-    { point: originPoint, label: `Origin: ${origin.name}`, kind: 'origin' },
-    ...waypoints.map((wp, index) => ({
-      point: wp,
-      label: `Waypoint ${index + 1}`,
-      kind: 'waypoint' as const,
-    })),
-    { point: destinationPoint, label: `Destination: ${destination.name}`, kind: 'destination' },
-  ], [originPoint, origin.name, waypoints, destinationPoint, destination.name])
+  const previewPins = useMemo<MapPanelPin[]>(() => {
+    const displayedWaypoints = !isDrawing && assessment?.snappedWaypoints?.length === waypoints.length
+      ? assessment.snappedWaypoints
+      : (isDrawing && liveSnap?.snappedWaypoints?.length === waypoints.length + 1
+          ? liveSnap.snappedWaypoints.slice(1)
+          : waypoints)
+
+    return [
+      { point: originPoint, label: `Origin: ${origin.name}`, kind: 'origin' },
+      ...displayedWaypoints.map((wp, index) => ({
+        point: wp,
+        label: `Waypoint ${index + 1}`,
+        kind: 'waypoint' as const,
+        badge: index + 1,
+      })),
+      { point: destinationPoint, label: `Destination: ${destination.name}`, kind: 'destination' },
+    ]
+  }, [isDrawing, assessment, liveSnap, waypoints, originPoint, origin.name, destinationPoint, destination.name])
 
   const previewPaths = useMemo<MapPath[]>(() => {
-    if (!isDrawing && assessment && assessment.segments.length > 0) {
-      return assessment.segments.map(seg => ({
-        points: seg.points,
-        mode: 'WALK',
-        approximate: !seg.snapped,
-        classification: seg.snapped ? 'NETWORK_RECONSTRUCTED' : 'APPROXIMATE',
-      }))
+    if (!isDrawing) {
+      if (!assessment) return []
+      return segmentsToMapPaths(assessment.segments)
     }
+    // While drawing: zero lines when no waypoints; otherwise strictly Origin -> P1 -> ... -> Pk (NO Destination!)
+    if (waypoints.length === 0) return []
+    if (liveSnap && liveSnap.segments.length === waypoints.length) {
+      return segmentsToMapPaths(liveSnap.segments)
+    }
+    // Fallback while worker is snapping: show ONLY sequential unverified prefix Origin -> ... -> Pk
     return [{
-      points: livePoints,
-      mode: 'WALK',
+      points: [originPoint, ...waypoints],
+      mode: 'CUSTOM_UNVERIFIED',
       approximate: true,
       classification: 'APPROXIMATE',
     }]
-  }, [isDrawing, assessment, livePoints])
+  }, [isDrawing, assessment, waypoints, liveSnap, originPoint])
 
   function updateWaypoints(next: LatLon[]) {
     setHistory(prev => [...prev, waypoints])
@@ -120,12 +180,19 @@ export function CustomRouteDrawer({
   }
 
   function handleClear() {
-    if (!isDrawing || waypoints.length === 0) return
-    updateWaypoints([])
+    if (!isDrawing) return
+    liveRequestRef.current += 1
+    setLiveSnap(null)
+    setSnappingLive(false)
+    if (waypoints.length > 0) {
+      updateWaypoints([])
+    }
   }
 
-  async function handleFinishDrawing() {
-    const reqId = ++requestIdRef.current
+  async function runFinishAssessment(modeOverride?: CustomTransportMode) {
+    const activeMode = modeOverride ?? transportMode
+    const reqId = ++finishRequestRef.current
+    liveRequestRef.current += 1
     setIsDrawing(false)
     setAssessing(true)
     setAssessError('')
@@ -139,22 +206,55 @@ export function CustomRouteDrawer({
         destinationPoint,
         waypoints,
         departMin,
+        transportMode: activeMode,
         concerns,
       })
-      if (reqId !== requestIdRef.current) return
+      if (reqId !== finishRequestRef.current) return
       setAssessment(result)
     } catch {
-      if (reqId !== requestIdRef.current) return
+      if (reqId !== finishRequestRef.current) return
       setAssessError('Could not assess custom route. You can edit the path or retry finishing.')
     } finally {
-      if (reqId === requestIdRef.current) {
+      if (reqId === finishRequestRef.current) {
         setAssessing(false)
       }
     }
   }
 
+  function handleSelectTransportMode(mode: Exclude<CustomTransportMode, 'UNSPECIFIED'>) {
+    setTransportMode(mode)
+    if (!isDrawing && assessment) {
+      // Re-snap if switching between WALK and DRIVE street rules, or recalculate fare/duration immediately
+      const priorStreetMode = assessment.transportMode === 'AUTO' || assessment.transportMode === 'BUS' ? 'DRIVE' : 'WALK'
+      const nextStreetMode = mode === 'AUTO' || mode === 'BUS' ? 'DRIVE' : 'WALK'
+      if (priorStreetMode !== nextStreetMode) {
+        void runFinishAssessment(mode)
+      } else {
+        const nextMetrics = calculateCustomTransportMetrics(
+          assessment.totalDistanceM,
+          departMin,
+          mode,
+          assessment.isRoadNetworkValidated,
+        )
+        const nextWarnings = assessment.warnings.filter(w => !w.startsWith('Fares are not estimated'))
+        if (nextMetrics.estimatedFare === null) {
+          nextWarnings.unshift('Fares are not estimated until a supported transport mode is selected on a road-validated route.')
+        }
+        setAssessment({
+          ...assessment,
+          transportMode: mode,
+          estimatedDurationMin: nextMetrics.estimatedDurationMin,
+          estimatedFare: nextMetrics.estimatedFare,
+          fareBasisLabel: nextMetrics.fareBasisLabel,
+          onePassEligible: nextMetrics.onePassEligible,
+          warnings: nextWarnings,
+        })
+      }
+    }
+  }
+
   function handleEditRoute() {
-    requestIdRef.current += 1
+    finishRequestRef.current += 1
     setAssessing(false)
     setAssessError('')
     setIsDrawing(true)
@@ -174,7 +274,8 @@ export function CustomRouteDrawer({
           onMapClick={handleMapClick}
           paths={previewPaths}
           pins={previewPins}
-          focusPoints={focusPoints}
+          focusPoints={initialFocusPoints}
+          preserveViewport={isDrawing}
           simulateOfflineTiles={simulateOfflineTiles}
         />
       }
@@ -189,7 +290,7 @@ export function CustomRouteDrawer({
             Cancel
           </Button>
           {isDrawing ? (
-            <Button onClick={handleFinishDrawing}>
+            <Button onClick={() => void runFinishAssessment()}>
               <Check size={18} aria-hidden />
               Finish drawing
             </Button>
@@ -216,7 +317,7 @@ export function CustomRouteDrawer({
         {isDrawing ? (
           <section className="street-card stage-stack compact" aria-label="Route drawing controls">
             <p className="muted">
-              Tap or click the map to add waypoints between origin and destination, or use Add midpoint for keyboard entry.
+              Tap the map to place waypoints sequentially (Origin → P1 → P2…). Destination connects only when you click <strong>Finish drawing</strong>.
             </p>
             <dl className="metric-row">
               <div>
@@ -224,12 +325,12 @@ export function CustomRouteDrawer({
                 <dd>{waypoints.length}</dd>
               </div>
               <div>
-                <dt>Preview distance</dt>
-                <dd>{distanceLabel(liveDistanceM)}</dd>
+                <dt>Path so far</dt>
+                <dd>{waypoints.length === 0 ? '0 m' : distanceLabel(livePreviewDistanceM)}</dd>
               </div>
               <div>
-                <dt>Fare estimate</dt>
-                <dd>N/A</dd>
+                <dt>Snapping</dt>
+                <dd>{waypoints.length === 0 ? 'Ready' : snappingLive ? 'Routing…' : liveSnap?.isRoadNetworkValidated ? 'Road-snapped' : 'Unverified'}</dd>
               </div>
             </dl>
             <div className="inline-actions">
@@ -252,7 +353,7 @@ export function CustomRouteDrawer({
             </div>
             {waypoints.length > 0 && (
               <p className="muted">
-                <MapPin size={14} aria-hidden /> {waypoints.length} custom {waypoints.length === 1 ? 'waypoint' : 'waypoints'} placed along path.
+                <MapPin size={14} aria-hidden /> {waypoints.length} custom {waypoints.length === 1 ? 'waypoint' : 'waypoints'} placed sequentially.
               </p>
             )}
           </section>
@@ -267,14 +368,14 @@ export function CustomRouteDrawer({
 
             {assessing && (
               <p className="check-loading" role="status">
-                Snapping path to mapped streets and running Safety Intelligence assessment…
+                Snapping final segment to destination and running Safety Intelligence assessment…
               </p>
             )}
 
             {assessError && (
               <div className="stage-stack compact">
                 <p className="error" role="alert">{assessError}</p>
-                <Button variant="outline" onClick={handleFinishDrawing}>
+                <Button variant="outline" onClick={() => void runFinishAssessment()}>
                   Retry assessment
                 </Button>
               </div>
@@ -291,6 +392,31 @@ export function CustomRouteDrawer({
                   </span>
                 </div>
 
+                <div className="street-card stage-stack compact" role="group" aria-label="Select transport mode">
+                  <strong>Select transport mode</strong>
+                  <p className="muted">
+                    {transportMode === 'UNSPECIFIED'
+                      ? 'Choose Walk, Auto, or Bus to calculate travel duration, Raasta fare, and OnePass eligibility.'
+                      : assessment.fareBasisLabel}
+                  </p>
+                  <div className="choice-buttons">
+                    {TRANSPORT_OPTIONS.map(({ id, label, icon: Icon }) => (
+                      <button
+                        key={id}
+                        type="button"
+                        className="choice-button"
+                        aria-pressed={transportMode === id}
+                        onClick={() => handleSelectTransportMode(id)}
+                      >
+                        <span className="inline-icon-title">
+                          <Icon size={15} aria-hidden />
+                          {label}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 <dl className="metric-row">
                   <div>
                     <dt>Mapped distance</dt>
@@ -300,15 +426,32 @@ export function CustomRouteDrawer({
                     <dt>Est. duration</dt>
                     <dd>
                       {assessment.estimatedDurationMin !== null
-                        ? `${assessment.estimatedDurationMin} min (~4.5 km/h walk)`
-                        : 'Unverified path — duration not estimated'}
+                        ? `${assessment.estimatedDurationMin} min`
+                        : transportMode === 'UNSPECIFIED' ? 'Select mode' : 'Unverified'}
                     </dd>
                   </div>
                   <div>
-                    <dt>Fare</dt>
-                    <dd>Not applicable</dd>
+                    <dt>Est. fare</dt>
+                    <dd>
+                      {assessment.estimatedFare !== null
+                        ? `₹${assessment.estimatedFare}`
+                        : transportMode === 'UNSPECIFIED' ? 'Select mode' : 'N/A'}
+                    </dd>
                   </div>
                 </dl>
+
+                {onBook && (
+                  assessment.onePassEligible ? (
+                    <Button variant="outline" onClick={() => onBook(assessment)}>
+                      <Ticket size={16} aria-hidden />
+                      Book Demo OnePass ({transportMode === 'AUTO' ? 'Auto' : 'Bus'})
+                    </Button>
+                  ) : (
+                    <p className="muted" style={{ fontSize: '.82rem' }}>
+                      OnePass demo booking is enabled only for road-validated Auto or Bus routes.
+                    </p>
+                  )
+                )}
 
                 <div className="street-card stage-stack compact">
                   <h3 className="inline-icon-title">
@@ -349,8 +492,8 @@ export function CustomRouteDrawer({
                     </h3>
                     <p className="muted">
                       {assessment.estimatedDurationMin !== null
-                        ? `Walk estimate ${assessment.estimatedDurationMin} min vs Fastest ${compareBaseline.fastestMin} min and Balanced ${compareBaseline.balancedMin} min.`
-                        : `Duration unverified (corridor Fastest ${compareBaseline.fastestMin} min, Balanced ${compareBaseline.balancedMin} min).`}
+                        ? `${transportMode} estimate ${assessment.estimatedDurationMin} min vs Fastest ${compareBaseline.fastestMin} min and Balanced ${compareBaseline.balancedMin} min.`
+                        : `Corridor Fastest ${compareBaseline.fastestMin} min, Balanced ${compareBaseline.balancedMin} min.`}
                     </p>
                     <p className="muted">
                       {assessment.safetySummary.avgConcernScore !== null && compareBaseline.lowestConcernScore !== null
@@ -358,7 +501,9 @@ export function CustomRouteDrawer({
                         : `Lowest-concern corridor option: ${compareBaseline.lowestConcernScore !== null ? `${compareBaseline.lowestConcernScore}/100` : 'Insufficient data'}.`}
                     </p>
                     <p className="muted">
-                      Cheapest transit/auto fare is ₹{compareBaseline.cheapestFare}; fares are not estimated for custom drawn routes.
+                      {assessment.estimatedFare !== null
+                        ? `Estimated fare ₹${assessment.estimatedFare} vs cheapest corridor option ₹${compareBaseline.cheapestFare}.`
+                        : `Cheapest transit/auto fare is ₹${compareBaseline.cheapestFare}.`}
                     </p>
                   </div>
                 )}

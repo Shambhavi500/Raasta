@@ -80,9 +80,14 @@ export async function activityHeatSpots(minute: number): Promise<ActivityHeatSpo
   return result.spots
 }
 
-export async function snapCustomPath(waypoints: LatLon[], minute: number): Promise<CustomPathResult | null> {
+export async function snapCustomPath(
+  waypoints: LatLon[],
+  minute: number,
+  mode: 'WALK' | 'DRIVE' = 'WALK',
+  anchorLastToPoint = true,
+): Promise<CustomPathResult | null> {
   if (waypoints.length < 2) return null
-  const result = await ask({ type: 'custom-path', waypoints, minute })
+  const result = await ask({ type: 'custom-path', waypoints, minute, mode, anchorLastToPoint })
   if (!result || Array.isArray(result) || !('totalDistanceM' in result)) return null
   return result
 }

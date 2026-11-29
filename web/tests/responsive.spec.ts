@@ -15,7 +15,7 @@ for (const [width, height] of viewports) {
     await page.setViewportSize({ width, height })
     await blockTiles(context)
     await page.goto('/')
-    await expect(page.getByLabel('Demo code')).toBeVisible()
+    await expect(page.getByRole('tab', { name: 'Create Account' })).toBeVisible()
     await noHorizontalOverflow(page)
     await captureScreen(page, info, 'welcome')
     await signIn(page)

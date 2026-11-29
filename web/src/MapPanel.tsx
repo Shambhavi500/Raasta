@@ -21,6 +21,7 @@ export interface MapPin {
   label: string
   kind: 'origin' | 'destination' | 'stop' | 'progress' | 'nearby' | 'waypoint'
   color?: string
+  badge?: string | number
 }
 
 export interface MapPanelProps {
@@ -29,6 +30,7 @@ export interface MapPanelProps {
   progress?: MapPoint
   fitToPaths?: boolean
   focusPoints?: MapPoint[]
+  preserveViewport?: boolean
   streetContext?: { minute: number }
   simulateOfflineTiles?: boolean
   drawingMode?: boolean

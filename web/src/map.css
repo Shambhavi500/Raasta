@@ -15,7 +15,19 @@
 .raasta-map-dot--destination { background: #d4f639; border-radius: 4px; }
 .raasta-map-dot--progress { background: #38bdf8; width: 16px; height: 16px; margin: 3px; box-shadow: 0 0 0 2px #f4f4f0, 0 0 0 6px #38bdf866; }
 .raasta-map-dot--nearby { background: #10b981; border-radius: 4px; }
-.raasta-map-dot--waypoint { background: #a855f7; border-radius: 50%; width: 14px; height: 14px; margin: 4px; }
+.raasta-map-dot--waypoint {
+  display: grid;
+  place-items: center;
+  background: #9333ea;
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  color: #ffffff;
+  font: 700 11px/1 Roboto Variable, Roboto, system-ui, sans-serif;
+  border: 2px solid #151618;
+  box-shadow: 0 0 0 1.5px #f4f4f0;
+}
 .raasta-map--drawing .raasta-map-canvas { cursor: crosshair; }
 .raasta-map-placeholder { display: grid; place-items: center; padding: 1rem; text-align: center; }
 .raasta-map-layers { position: absolute; z-index: 1500; top: 14px; right: max(12px, env(safe-area-inset-right)); width: max-content; max-width: calc(100% - 80px); color: #f4f4f0; }
