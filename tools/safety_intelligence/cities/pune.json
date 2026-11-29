@@ -1,0 +1,29 @@
+{
+  "cityId": "pune",
+  "cityName": "Pune",
+  "state": "Maharashtra",
+  "country": "India",
+  "bbox": [18.495, 73.795, 18.568, 73.966],
+  "gridCellMetres": 550,
+  "emergencyContacts": [
+    { "id": "erss", "label": "Emergency Response (ERSS)", "number": "112", "verified": true },
+    { "id": "women", "label": "Women Helpline (Pune City Police)", "number": "1091", "verified": true },
+    { "id": "senior", "label": "Senior Citizen Helpline", "number": "1090", "verified": true }
+  ],
+  "defaultWeights": {
+    "historicalCrime": 0.30,
+    "streetLighting": 0.20,
+    "pedestrianInfra": 0.15,
+    "communityReports": 0.15,
+    "emergencyAccess": 0.10,
+    "contextualFactors": 0.10
+  },
+  "corridorAreas": [
+    { "id": "wtc-kharadi", "label": "Kharadi IT Park / WTC", "lat": 18.5529, "lon": 73.9478, "radiusM": 1200 },
+    { "id": "kharadi-gaon", "label": "Kharadi Gaon & Bypass", "lat": 18.548352, "lon": 73.945981, "radiusM": 1100 },
+    { "id": "ramwadi-nagar-rd", "label": "Ramwadi Metro & Nagar Rd", "lat": 18.557028, "lon": 73.908563, "radiusM": 1300 },
+    { "id": "central-aqua-line", "label": "Bund Garden - District Court", "lat": 18.532718, "lon": 73.877749, "radiusM": 1500 },
+    { "id": "deccan-gymkhana", "label": "Deccan Gymkhana", "lat": 18.516678, "lon": 73.843003, "radiusM": 1200 },
+    { "id": "kothrud-vanaz", "label": "Anand Nagar - Vanaz", "lat": 18.5086, "lon": 73.8108, "radiusM": 1400 }
+  ]
+}
