@@ -19,7 +19,7 @@ export interface MapPath {
 export interface MapPin {
   point: MapPoint
   label: string
-  kind: 'origin' | 'destination' | 'stop' | 'progress' | 'nearby'
+  kind: 'origin' | 'destination' | 'stop' | 'progress' | 'nearby' | 'waypoint'
   color?: string
 }
 
@@ -31,6 +31,8 @@ export interface MapPanelProps {
   focusPoints?: MapPoint[]
   streetContext?: { minute: number }
   simulateOfflineTiles?: boolean
+  drawingMode?: boolean
+  onMapClick?: (point: MapPoint) => void
   className?: string
 }
 

@@ -4,7 +4,7 @@ import type { Journey, LatLon, Leg } from './model'
 import { autoFare, minuteOfDay } from './planner'
 import { route } from './street-graph'
 import type { Street, StreetGraph, StreetPath, TravelMode } from './street-graph'
-import type { ActivityHeatSpot, Exposure, JourneyRoutes, NearbyPlace } from './street-types'
+import type { ActivityHeatSpot, CustomPathResult, Exposure, JourneyRoutes, NearbyPlace } from './street-types'
 
 type ExposureTotals = Omit<Exposure, 'score'>
 interface StreetRoute { points: LatLon[]; lengthM: number; exposure: ExposureTotals }
@@ -232,5 +232,65 @@ export class StreetRouting {
     }))
     this.activityByHour.set(hour, spots)
     return spots
+  }
+
+  snapCustomPath(waypoints: LatLon[], minute: number): CustomPathResult {
+    const hour = Math.floor(minuteOfDay(minute) / 60)
+    const segments: CustomPathResult['segments'] = []
+    const allPoints: LatLon[] = []
+    let totalDistanceM = 0
+    let snappedSegmentCount = 0
+    const agg = totals()
+
+    for (let i = 0; i < waypoints.length - 1; i++) {
+      const from = waypoints[i]
+      const to = waypoints[i + 1]
+      const a = this.graph.nearestNode(from, 'WALK')
+      const b = this.graph.nearestNode(to, 'WALK')
+
+      let segPoints: LatLon[] = [from, to]
+      let segLength = distanceM(from, to)
+      let snapped = false
+
+      if (a !== undefined && b !== undefined) {
+        if (a === b) {
+          snapped = true
+        } else {
+          const streetPath = route(this.graph, a, b, 'WALK', street => street.lengthM)
+          if (streetPath) {
+            const built = buildStreetRoute(this.graph, streetPath, from, to, hour, 'WALK')
+            segPoints = built.points
+            segLength = built.lengthM
+            snapped = true
+            accumulate(agg, built.exposure)
+          }
+        }
+      }
+
+      if (snapped) snappedSegmentCount++
+      totalDistanceM += segLength
+      segments.push({ from, to, points: segPoints, lengthM: Math.round(segLength), snapped })
+      for (let j = 0; j < segPoints.length; j++) {
+        if (i > 0 && j === 0) continue
+        allPoints.push(segPoints[j])
+      }
+    }
+
+    const totalSegmentCount = segments.length
+    return {
+      points: allPoints,
+      segments,
+      totalDistanceM: Math.round(totalDistanceM),
+      isRoadNetworkValidated: totalSegmentCount > 0 && snappedSegmentCount === totalSegmentCount,
+      snappedSegmentCount,
+      totalSegmentCount,
+      streetIndicators: {
+        openPlaces: agg.openPlaces,
+        helpPoints: agg.helpPoints,
+        cameras: agg.cameras,
+        darkM: Math.round(agg.darkM),
+        longestGapM: Math.round(agg.longestGapM),
+      },
+    }
   }
 }

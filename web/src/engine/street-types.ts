@@ -39,12 +39,35 @@ export interface ActivityHeatSpot {
   openPlaces: number
 }
 
+export interface CustomPathResult {
+  points: LatLon[]
+  segments: {
+    from: LatLon
+    to: LatLon
+    points: LatLon[]
+    lengthM: number
+    snapped: boolean
+  }[]
+  totalDistanceM: number
+  isRoadNetworkValidated: boolean
+  snappedSegmentCount: number
+  totalSegmentCount: number
+  streetIndicators: {
+    openPlaces: number
+    helpPoints: number
+    cameras: number
+    darkM: number
+    longestGapM: number
+  }
+}
+
 export type StreetRequest =
   | { type: 'journey'; journey: Journey; compare: boolean }
   | { type: 'places'; at: LatLon; minute: number }
   | { type: 'activity'; minute: number }
+  | { type: 'custom-path'; waypoints: LatLon[]; minute: number }
 
 export interface StreetResponse {
   id: number
-  result: JourneyRoutes | NearbyPlace[] | { spots: ActivityHeatSpot[] } | null
+  result: JourneyRoutes | NearbyPlace[] | { spots: ActivityHeatSpot[] } | CustomPathResult | null
 }

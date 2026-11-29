@@ -1,7 +1,9 @@
-import { BusFront, CarTaxiFront, Check, ChevronRight, CircleCheck, CircleHelp, Footprints, Minus, Plus, TrainFront, TriangleAlert } from 'lucide-react'
+import { BusFront, CarTaxiFront, Check, ChevronRight, CircleCheck, CircleHelp, Footprints, Minus, Plus, Route, TrainFront, TriangleAlert } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
+import { CustomRouteCard } from './custom-route/CustomRouteCard'
+import type { CustomRouteAssessment } from './custom-route/customRouteTypes'
 import {
-  cautionLabel, classificationLabels, dataChecks, formatClock, passengerGeometryLabels, routeLabel, tradeoffs,
+  cautionLabel, classificationLabels, corridor, dataChecks, formatClock, passengerGeometryLabels, routeLabel, tradeoffs,
   type Evidence, type Journey, type JourneyRoutes, type Leg, type PlanResult, type RankedJourney, type TravelPreferences,
 } from './engine'
 import MapPanel from './MapPanel'
@@ -203,27 +205,50 @@ export function RouteChecks({
 
 export function CompareRoutes({
   input, snapshot, selected, mappedChoice, choose, variant, evidence, back, edit, details, openSafety, demoBar, simulateOfflineTiles = false,
+  customRoute, customSelected = false, onSelectCustom, onDrawCustomRoute,
 }: {
   input: TripInput; snapshot: PlanSnapshot; selected: number; choose: (index: number) => void
   mappedChoice?: RouteChoice
   variant: RouteVariant; evidence: Evidence[]; back: () => void; edit: () => void; details: () => void
   openSafety?: () => void; demoBar?: ReactNode; simulateOfflineTiles?: boolean
+  customRoute?: CustomRouteAssessment | null
+  customSelected?: boolean
+  onSelectCustom?: () => void
+  onDrawCustomRoute?: () => void
 }) {
   const activeChoice = mappedChoice ?? snapshot.options[selected] ?? snapshot.options[0]
   const route = deriveRoute(activeChoice, variant)
   const alternativePaths = snapshot.options
-    .filter((_, index) => index !== selected)
+    .filter((_, index) => customSelected || index !== selected)
     .flatMap(option => {
       const alt = deriveRoute(option, variant)
       return mapPaths(alt.journey, alt.shapes).map(path => ({ ...path, faded: true }))
     })
-  const selectedPaths = mapPaths(route.journey, route.shapes)
+  const originPlace = corridor.origins.find(o => o.id === input.originId)
+  const destinationPlace = corridor.destinations.find(d => d.id === input.destinationId)
+  const selectedPaths = customSelected && customRoute
+    ? customRoute.segments.map(seg => ({
+        points: seg.points,
+        mode: 'WALK',
+        approximate: !seg.snapped,
+        classification: seg.snapped ? 'NETWORK_RECONSTRUCTED' as const : 'APPROXIMATE' as const,
+      }))
+    : mapPaths(route.journey, route.shapes)
+  const mapPins = customSelected && customRoute && originPlace && destinationPlace
+    ? [
+        { point: { lat: originPlace.lat, lon: originPlace.lon }, label: originPlace.name, kind: 'origin' as const },
+        ...customRoute.waypoints.map((wp, idx) => ({ point: wp, label: `Waypoint ${idx + 1}`, kind: 'waypoint' as const })),
+        { point: { lat: destinationPlace.lat, lon: destinationPlace.lon }, label: destinationPlace.name, kind: 'destination' as const },
+      ]
+    : journeyMapPins(route.journey)
   return <MapLayout kind="compare"
-    map={<MapPanel paths={[...alternativePaths, ...selectedPaths]} pins={journeyMapPins(route.journey)}
+    map={<MapPanel paths={[...alternativePaths, ...selectedPaths]} pins={mapPins}
       streetContext={snapshot.preferences.safetyAware ? { minute: route.journey.departMin } : undefined}
       simulateOfflineTiles={simulateOfflineTiles} />}
     overlay={<div className="map-top"><Back floating onClick={back} /></div>}
-    action={<Button onClick={details}>View journey details</Button>}>
+    action={customSelected && onDrawCustomRoute
+      ? <Button onClick={onDrawCustomRoute}>Edit or inspect custom route</Button>
+      : <Button onClick={details}>View journey details</Button>}>
     {demoBar}
     <div>
       <h1>Compare routes</h1>
@@ -233,8 +258,38 @@ export function CompareRoutes({
     {snapshot.options.map((option, index) => <div key={index}>
       {index === 1 && <h2 className="alternate-heading">Other routes</h2>}
       <RouteCard choice={option} reference={snapshot.options[index === 0 ? 1 : 0]} evidence={evidence}
-        variant={variant} recommended={index === 0} selected={index === selected} onSelect={() => choose(index)} />
+        variant={variant} recommended={index === 0} selected={!customSelected && index === selected} onSelect={() => choose(index)} />
     </div>)}
+    {onDrawCustomRoute && (
+      <section className="stage-stack compact" aria-label="Custom route drawing option">
+        <h2 className="alternate-heading">Custom route option</h2>
+        {customRoute ? (
+          <CustomRouteCard
+            route={customRoute}
+            selected={customSelected}
+            onSelect={() => onSelectCustom?.()}
+            onEdit={onDrawCustomRoute}
+          />
+        ) : (
+          <article className="route-card stage-stack compact">
+            <div className="inline-between">
+              <div>
+                <span className="tag">Option 6 · Interactive Map</span>
+                <h3 className="inline-icon-title" style={{ marginTop: 6 }}>
+                  <Route size={17} aria-hidden /> Draw My Own Route
+                </h3>
+              </div>
+            </div>
+            <p className="muted">
+              Tap waypoints on the Leaflet map to draw a custom street path and evaluate it with Raasta’s Safety Intelligence Engine.
+            </p>
+            <Button variant="outline" onClick={onDrawCustomRoute}>
+              <Route size={16} aria-hidden /> Draw My Own Route
+            </Button>
+          </article>
+        )}
+      </section>
+    )}
     {snapshot.result.unavailable.length > 0 && <p className="warning">{snapshot.result.unavailable.length} metro combination{snapshot.result.unavailable.length === 1 ? '' : 's'} unavailable at this time. Aqua Line runs approximately {snapshot.result.unavailable[0].metroOpensAt}–{snapshot.result.unavailable[0].metroClosesBy}.</p>}
     {openSafety && <Button variant="outline" onClick={openSafety}>Explore corridor in Safety Intelligence Map</Button>}
     <Sources />

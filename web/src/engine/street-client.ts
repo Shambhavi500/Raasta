@@ -1,5 +1,5 @@
 import type { Journey, LatLon } from './model'
-import type { ActivityHeatSpot, JourneyRoutes, NearbyPlace, StreetRequest, StreetResponse } from './street-types'
+import type { ActivityHeatSpot, CustomPathResult, JourneyRoutes, NearbyPlace, StreetRequest, StreetResponse } from './street-types'
 
 type Result = StreetResponse['result']
 interface PendingRequest {
@@ -58,7 +58,7 @@ export function analyseJourney(journey: Journey, compare = false): Promise<Journ
   const cached = byVariant.get(compare) ?? (compare ? undefined : byVariant.get(true))
   if (cached) return cached
   const request = ask({ type: 'journey', journey, compare }).then(result => {
-    if (!result || Array.isArray(result) || 'spots' in result) {
+    if (!result || Array.isArray(result) || 'spots' in result || 'totalDistanceM' in result) {
       byVariant.delete(compare)
       return null
     }
@@ -78,4 +78,11 @@ export async function activityHeatSpots(minute: number): Promise<ActivityHeatSpo
   const result = await ask({ type: 'activity', minute })
   if (!result || !('spots' in result)) throw new Error('Street activity data unavailable')
   return result.spots
+}
+
+export async function snapCustomPath(waypoints: LatLon[], minute: number): Promise<CustomPathResult | null> {
+  if (waypoints.length < 2) return null
+  const result = await ask({ type: 'custom-path', waypoints, minute })
+  if (!result || Array.isArray(result) || !('totalDistanceM' in result)) return null
+  return result
 }

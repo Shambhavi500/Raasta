@@ -26,6 +26,7 @@ self.addEventListener('message', (event: MessageEvent<StreetRequest & { id: numb
       case 'journey': return model.analyse(request.journey, request.compare)
       case 'places': return model.nearby(request.at, request.minute)
       case 'activity': return { spots: model.activity(request.minute) }
+      case 'custom-path': return model.snapCustomPath(request.waypoints, request.minute)
     }
   }).catch(() => null).then(result => {
     const response: StreetResponse = { id: request.id, result }

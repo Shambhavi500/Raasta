@@ -51,10 +51,12 @@ const noPaths: MapPath[] = []
 const noPins: MapPin[] = []
 
 export default function LeafletMap({
-  paths = noPaths, pins = noPins, progress, fitToPaths, focusPoints, streetContext, simulateOfflineTiles = false, className,
+  paths = noPaths, pins = noPins, progress, fitToPaths, focusPoints, streetContext, simulateOfflineTiles = false, drawingMode = false, onMapClick, className,
 }: MapPanelProps) {
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
+  const onMapClickRef = useRef(onMapClick)
+  onMapClickRef.current = onMapClick
   const overlays = useRef<L.LayerGroup | null>(null)
   const contextLayers = useRef<L.LayerGroup | null>(null)
   const activityRenderer = useRef<L.Canvas | null>(null)
@@ -128,6 +130,9 @@ export default function LeafletMap({
     instance.on('dragstart', markUserPan)
     instance.on('zoomstart', markUserPan)
     instance.on('zoomend', () => setZoomLevel(instance.getZoom()))
+    instance.on('click', (event: L.LeafletMouseEvent) => {
+      onMapClickRef.current?.({ lat: event.latlng.lat, lon: event.latlng.lng })
+    })
 
     const observer = new ResizeObserver(() => {
       const el = container.current
@@ -318,7 +323,7 @@ export default function LeafletMap({
   }, [progress])
 
   return (
-    <section className={['raasta-map', className].filter(Boolean).join(' ')} aria-label="Journey map">
+    <section className={['raasta-map', drawingMode ? 'raasta-map--drawing' : '', className].filter(Boolean).join(' ')} aria-label="Journey map">
       <div className="raasta-map-canvas" ref={container} />
       {streetContext && <details className="raasta-map-layers">
         <summary>Map layers</summary>
