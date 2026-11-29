@@ -1,5 +1,6 @@
 import { Map as MapIcon, Navigation2, Pause, Play, Shield, SkipForward, TriangleAlert } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { UserAccount } from './auth/authTypes'
 import {
   affects, analyseJourney, applyStreetRanking, formatClock, journeyOptions, journeyProgress, nearbyPlaces, paidFare,
   recover, routeLabel, stepJourney, versusOriginal, versusWaiting,
@@ -9,6 +10,7 @@ import MapPanel from './MapPanel'
 import { journeyMapPaths, journeyMapPins } from './mapGeometry'
 import { PreferencesSummary } from './Planner'
 import { deriveRoute, LegList, legTitle, ModeIcon, RouteCard, type RouteChoice } from './Routes'
+import { SosPanel } from './sos/SosPanel'
 import { Button, Dialog, MapLayout, distanceLabel } from './ui'
 
 export type ActiveTrip = {
@@ -61,14 +63,15 @@ function ridesBefore(journey: Journey, index: number, waiting: boolean) {
 
 export function ActiveJourney({
   trip, setTrip, evidence, end, onReportConcern, demoBar, suggestedProblem, suggestedActionLabel, simulateOfflineTiles = false,
+  account, onlineMode = true, isDemo = false, onOpenProfileSettings,
 }: {
   trip: ActiveTrip; setTrip: (update: (before: ActiveTrip) => ActiveTrip) => void; evidence: Evidence[]; end: () => void
   onReportConcern?: () => void; demoBar?: ReactNode; suggestedProblem?: Problem; suggestedActionLabel?: string; simulateOfflineTiles?: boolean
+  account?: UserAccount | null; onlineMode?: boolean; isDemo?: boolean; onOpenProfileSettings?: () => void
 }) {
   const [modal, setModal] = useState<'problem' | 'recovery' | 'help' | 'end' | 'directions'>()
   const [recovery, setRecovery] = useState<RecoveryState>()
   const [overview, setOverview] = useState(false)
-  const [contact, setContact] = useState<'112' | '1091'>()
   const [nearby, setNearby] = useState<Nearby[] | null>()
   const [nearbyChoice, setNearbyChoice] = useState<Nearby>()
   const [shareFallback, setShareFallback] = useState('')
@@ -200,7 +203,6 @@ export function ActiveJourney({
 
   function openHelp() {
     const request = ++helpRequest.current
-    setContact(undefined)
     setShareFallback('')
     setShareNote('')
     setNearby(undefined)
@@ -356,24 +358,29 @@ export function ActiveJourney({
       <h3>{currentTitle}</h3><p className="muted">{leg.from} → {leg.to}</p>
       <LegList journey={journey} activeIndex={index} detailed />
     </Dialog>}
-    {modal === 'help' && <Dialog title="Need help?" close={closeHelp}>
-      <p className="muted">Choose a number to open your device’s call handler. Sharing uses the simulated position.</p>
-      {contact ? <>
-        <p>Open the call handler for {contact}?</p>
-        <a href={`tel:${contact}`} className="button button-danger">Continue to call {contact}</a>
-        <Button variant="text" onClick={() => setContact(undefined)}>Cancel</Button>
-      </> : <>
-        <Button variant="danger" onClick={() => setContact('112')}>Call 112 (emergency)</Button>
-        <Button variant="outline" onClick={() => setContact('1091')}>Call 1091 (women’s helpline)</Button>
-      </>}
-      <Button variant="outline" onClick={() => void share()}>Share simulated trip</Button>
-      {shareNote && <p role="status">{shareNote}</p>}
-      {shareFallback && <label className="form-field"><span>Copy trip details</span><textarea readOnly value={shareFallback} onFocus={event => event.target.select()} /></label>}
-      {nearby === undefined && <p className="muted" role="status">Checking mapped places…</p>}
+    {modal === 'help' && <Dialog title="SOS & Emergency Assist" close={closeHelp}>
+      <SosPanel
+        account={account ?? null}
+        compact
+        online={onlineMode}
+        defaultSimulationMode={Boolean(isDemo || account?.isDemoAccount)}
+        onOpenProfileSettings={() => {
+          closeHelp()
+          onOpenProfileSettings?.()
+        }}
+      />
+      <div className="street-card stage-stack compact">
+        <h3>Simulated journey sharing</h3>
+        <p className="muted">Uses your simulated trip progress only (separate from real device GPS above).</p>
+        <Button variant="outline" onClick={() => void share()}>Share simulated trip</Button>
+        {shareNote && <p role="status">{shareNote}</p>}
+        {shareFallback && <label className="form-field"><span>Copy trip details</span><textarea readOnly value={shareFallback} onFocus={event => event.target.select()} /></label>}
+      </div>
+      {nearby === undefined && <p className="muted" role="status">Checking mapped places near simulated leg…</p>}
       {nearby === null && <p className="muted">Street place data is unavailable.</p>}
       {nearby?.length === 0 && <p className="muted">No nearby place found in the bundled data.</p>}
       {nearby && nearby.length > 0 && <div className="stage-stack compact">
-        <h3>Nearby mapped places</h3>
+        <h3>Nearby mapped places (simulated leg)</h3>
         <p className="muted">Opening hours are estimated.</p>
         {nearby.slice(0, 3).map((place, placeIndex) => <Button key={placeIndex} variant="outline"
           onClick={() => { setNearbyChoice(place); closeHelp() }}>{placeTypes[place.kind]} · {distanceLabel(place.distanceM)} · Show on map</Button>)}

@@ -1,10 +1,12 @@
-import { Copy, Download, Lock, PhoneCall, Share2, Shield, Trash2 } from 'lucide-react'
+import { Copy, Download, Lock, Share2, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import type { ActiveTrip } from './ActiveJourney'
+import type { UserAccount } from './auth/authTypes'
 import { corridor, formatClock } from './engine'
 import { useI18n } from './i18n'
 import { concernCategories, corridorAreas, getCategoryMeta } from './safety-platform/categories'
 import type { ConcernCategory, PrivateIncidentNote, TrustedShareRecord } from './safety-platform/types'
+import { SosPanel } from './sos/SosPanel'
 import { Button, Header, itemKey } from './ui'
 
 function randomShareToken(): string {
@@ -21,6 +23,10 @@ export function AssistPage({
   privateNotes,
   onSaveShares,
   onSavePrivateNotes,
+  account,
+  onlineMode = true,
+  isDemo = false,
+  onOpenProfileSettings,
 }: {
   trip: ActiveTrip | null
   originId: string
@@ -29,6 +35,10 @@ export function AssistPage({
   privateNotes: PrivateIncidentNote[]
   onSaveShares: (next: TrustedShareRecord[]) => void
   onSavePrivateNotes: (next: PrivateIncidentNote[]) => void
+  account?: UserAccount | null
+  onlineMode?: boolean
+  isDemo?: boolean
+  onOpenProfileSettings?: () => void
 }) {
   const { t } = useI18n()
   const [incOrigin, setIncOrigin] = useState(true)
@@ -45,7 +55,6 @@ export function AssistPage({
   const [noteConsent, setNoteConsent] = useState(false)
   const [noteStatus, setNoteStatus] = useState('')
   const [exportJson, setExportJson] = useState('')
-  const [contact, setContact] = useState<'112' | '1091'>()
 
   const originName = corridor.origins.find(o => o.id === originId)?.name ?? originId
   const destName = corridor.destinations.find(d => d.id === destinationId)?.name ?? trip?.journey.legs.at(-1)?.to ?? 'Selected destination'
@@ -123,6 +132,13 @@ export function AssistPage({
     <main className="stage has-bottom-nav" id="main-content">
       <Header title={t('assist.title')} />
       <div className="stage-content stage-stack">
+        <SosPanel
+          account={account ?? null}
+          online={onlineMode}
+          defaultSimulationMode={Boolean(isDemo || account?.isDemoAccount)}
+          onOpenProfileSettings={onOpenProfileSettings}
+        />
+
         <section className="street-card stage-stack compact">
           <h2><Share2 size={18} aria-hidden /> {t('assist.trustedTitle')}</h2>
           <p className="muted">{t('assist.trustedDesc')}</p>
@@ -225,22 +241,6 @@ export function AssistPage({
                   <textarea readOnly value={exportJson} onFocus={e => e.target.select()} />
                 </label>
               )}
-            </div>
-          )}
-        </section>
-
-        <section className="street-card stage-stack compact">
-          <h2><PhoneCall size={18} aria-hidden /> {t('assist.emergencyTitle')}</h2>
-          <p className="muted">Raasta never dials emergency services automatically. Confirm before opening your phone dialer.</p>
-          {contact ? (
-            <div className="stage-stack compact">
-              <a href={`tel:${contact}`} className="button button-danger">Continue to call {contact}</a>
-              <Button variant="text" onClick={() => setContact(undefined)}>Cancel</Button>
-            </div>
-          ) : (
-            <div className="inline-actions">
-              <Button variant="danger" onClick={() => setContact('112')}><Shield size={16} aria-hidden /> Call 112</Button>
-              <Button variant="outline" onClick={() => setContact('1091')}>Call 1091 (women’s helpline)</Button>
             </div>
           )}
         </section>
